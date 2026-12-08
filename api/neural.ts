@@ -63,12 +63,31 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
     }
 
     const ctx = (parsed.context ?? {}) as Record<string, unknown>;
+    const clampNum = (v: unknown, lo: number, hi: number): number => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.floor(n))) : lo;
+    };
+    const rawFail =
+      ctx.failedObstacles && typeof ctx.failedObstacles === 'object' && !Array.isArray(ctx.failedObstacles)
+        ? (ctx.failedObstacles as Record<string, unknown>)
+        : {};
     const context = {
       section: String(ctx.section ?? '').slice(0, 32),
       keysCollected: Array.isArray(ctx.keysCollected)
         ? ctx.keysCollected.map(String).slice(0, 3)
         : [],
       keysRequired: Math.min(3, Math.max(0, Number(ctx.keysRequired ?? 3) || 3)),
+      deaths: clampNum(ctx.deaths, 0, 99),
+      repairedNodes: Array.isArray(ctx.repairedNodes)
+        ? ctx.repairedNodes.map((v) => String(v).slice(0, 24)).slice(0, 8)
+        : [],
+      failedObstacles: Object.fromEntries(
+        Object.entries(rawFail)
+          .slice(0, 8)
+          .map(([k, v]) => [String(k).slice(0, 24), clampNum(v, 0, 99)]),
+      ),
+      playTimeSec: clampNum(ctx.playTimeSec, 0, 86400),
+      codeShiftUsage: clampNum(ctx.codeShiftUsage, 0, 999),
     };
 
     const apiKey = process.env.DEEPSEEK_API_KEY;

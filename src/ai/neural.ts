@@ -12,12 +12,20 @@
  * control characters stripped, never executed or used as game state.
  */
 
+import { bus } from '@/core/EventBus';
+
 export type NeuralEvent = 'level_start' | 'key_collected' | 'terminal_locked';
 
 export interface NeuralContext {
   section: string;
   keysCollected: string[];
   keysRequired: number;
+  /** Debug Protocol progress signals (all optional, clamped server-side). */
+  deaths?: number;
+  repairedNodes?: string[];
+  failedObstacles?: Record<string, number>;
+  playTimeSec?: number;
+  codeShiftUsage?: number;
 }
 
 const ENDPOINT = '/api/neural';
@@ -28,7 +36,8 @@ const failed = new Set<string>();
 /** Keys with a request currently in flight, so touching a wall of text once. */
 const inFlight = new Map<string, Promise<string | null>>();
 
-function sanitize(text: string): string | null {
+/** Sanitize model output to plain text: strip controls, cap 35 words/220 chars. */
+export function sanitizeNeuralText(text: string): string | null {
   const cleaned = text
     .replace(/[\u0000-\u001f\u007f]/g, ' ')
     .replace(/\s+/g, ' ')
@@ -56,18 +65,59 @@ export function getNeuralLine(
 
   const request = fetchLine(event, context)
     .then((line) => {
-      if (line) cache.set(cacheKey, line);
-      else failed.add(cacheKey);
+      // LIVE/OFFLINE status reflects the real outcome of this first attempt
+      // for the event (later calls are cached/failure-cached as before).
+      if (line) {
+        cache.set(cacheKey, line);
+        bus.emit('neural:status', { online: true });
+      } else {
+        failed.add(cacheKey);
+        bus.emit('neural:status', { online: false });
+      }
       return line;
     })
     .catch(() => {
       failed.add(cacheKey);
+      bus.emit('neural:status', { online: false });
       return null;
     })
     .finally(() => inFlight.delete(cacheKey));
 
   inFlight.set(cacheKey, request);
   return request;
+}
+
+export interface AdaptiveContext {
+  deaths: number;
+  failedObstacles: Record<string, number>;
+  codeShiftUsage: number;
+  currentLevel: string;
+}
+
+/**
+ * Authored adaptive hints from failure tracking (pure, threshold-based).
+ * Returns a hint only after repeated failure — never on first mistakes.
+ */
+export function adaptiveHintFor(ctx: AdaptiveContext): string | null {
+  const sectionFailures = Object.entries(ctx.failedObstacles ?? {})
+    .filter(([key]) => key.startsWith('section:'))
+    .sort((a, b) => b[1] - a[1]);
+  if (sectionFailures[0] && sectionFailures[0][1] >= 3) {
+    return 'That stretch keeps catching you — slow down, read the signs, then commit to one clean line.';
+  }
+  if ((ctx.failedObstacles?.terminal ?? 0) >= 2) {
+    return 'The terminal only wants the keys. Check the HUD counter and backtrack the ledges once.';
+  }
+  if (ctx.deaths >= 5) {
+    return 'Resetting is part of debugging. One careful attempt beats five rushed ones.';
+  }
+  if (
+    ctx.codeShiftUsage === 0 &&
+    (ctx.currentLevel === 'nexus-02' || ctx.currentLevel === 'nexus-03')
+  ) {
+    return 'Hint: press Q to CODE SHIFT — hidden platforms appear and corrupted hazards go offline.';
+  }
+  return null;
 }
 
 async function fetchLine(
@@ -85,5 +135,5 @@ async function fetchLine(
   const data = (await response.json()) as { text?: unknown };
   if (typeof data.text !== 'string') return null;
 
-  return sanitize(data.text);
+  return sanitizeNeuralText(data.text);
 }

@@ -730,3 +730,40 @@ test('results screen carries time/deaths/keys/patches/rank stats', async ({ page
   expect(texts).toContain('Keys');
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('NEURAL context carries progress and HUD reports OFFLINE in preview', async ({ page }) => {
+  const errors = collectErrors(page);
+  await bootToTitle(page);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(
+    () => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      return game.scene.isActive('Game') && game.scene.getScene('Game')?.levelDef?.id === 'nexus-01';
+    },
+    null,
+    { timeout: 10000 },
+  );
+  await page.waitForTimeout(1500); // level_start fetch fails fast in static preview
+  const state = await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const scene = game.scene.getScene('Game');
+    const ctx = scene.neuralContext(['access']);
+    return {
+      ctxKeys: ctx.keysCollected,
+      ctxDeaths: ctx.deaths,
+      ctxUsage: ctx.codeShiftUsage,
+      ctxHasFailures: typeof ctx.failedObstacles === 'object',
+      hudStatus: game.scene.getScene('Hud').neuralText.text as string,
+    };
+  });
+  expect(state.ctxKeys).toEqual(['access']);
+  expect(state.ctxDeaths).toBe(0);
+  expect(state.ctxUsage).toBe(0);
+  expect(state.ctxHasFailures).toBe(true);
+  expect(state.hudStatus).toContain('OFFLINE');
+  expect(errors, errors.join('\n')).toEqual([]);
+});

@@ -6,7 +6,7 @@ import { createBackground } from '@/core/background';
 import { playSfx, reducedMotionEnabled, startMusic, toggleMute } from '@/core/sfx';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
-import { getNeuralLine } from '@/ai/neural';
+import { adaptiveHintFor, getNeuralLine, type NeuralContext } from '@/ai/neural';
 import { createPlayer } from '@/content/player';
 import { CodeShiftController } from '@/systems/CodeShift';
 import { SequenceLock } from '@/systems/SequenceLock';
@@ -92,6 +92,11 @@ export class GameScene extends Phaser.Scene {
   secretsFound = 0;
   levelTimeMs = 0;
   finalRank?: Rank;
+  /** Adaptive-hint failure tracking (per level; reset on level change). */
+  failedObstacles: Record<string, number> = {};
+  repairedNodeLinks: string[] = [];
+  private pendingHint: string | null = null;
+  private prevLevelIdForStats = '';
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -122,6 +127,11 @@ export class GameScene extends Phaser.Scene {
     this.secretsFound = 0;
     this.levelTimeMs = 0;
     this.finalRank = undefined;
+    if (this.prevLevelIdForStats && this.prevLevelIdForStats !== def.id) {
+      this.failedObstacles = {};
+      this.repairedNodeLinks = [];
+    }
+    this.prevLevelIdForStats = def.id;
     this.platformPrev.clear();
     gameState.startLevel(def.id);
     input.clearTransient();
@@ -178,6 +188,7 @@ export class GameScene extends Phaser.Scene {
     this.setupCollisions();
     this.syncReality();
     this.enhanceNeuralDialogue();
+    this.showPendingHint();
 
     // One pooled emitter for every burst this attempt (no per-event alloc).
     this.burstEmitter = this.add.particles(0, 0, TEX.particle, {
@@ -467,6 +478,46 @@ export class GameScene extends Phaser.Scene {
     this.completeLevel();
   }
 
+  /** Full NEURAL context: progress + failure tracking (clamped server-side). */
+  private neuralContext(keysCollected: string[]): NeuralContext {
+    return {
+      section: this.neuralSection(),
+      keysCollected,
+      keysRequired: this.levelDef.keysRequired ?? 0,
+      deaths: this.deathsThisLevel,
+      repairedNodes: [...this.repairedNodeLinks],
+      failedObstacles: { ...this.failedObstacles },
+      playTimeSec: Math.floor(this.levelTimeMs / 1000),
+      codeShiftUsage: this.codeShift.usageCount,
+    };
+  }
+
+  /** Track a failure by obstacle kind; returns an adaptive hint when earned. */
+  private recordFailure(kind: 'section' | 'terminal'): string | null {
+    const key = kind === 'terminal' ? 'terminal' : `section:${this.lastSection || 'start'}`;
+    this.failedObstacles[key] = (this.failedObstacles[key] ?? 0) + 1;
+    return adaptiveHintFor({
+      deaths: this.deathsThisLevel,
+      failedObstacles: this.failedObstacles,
+      codeShiftUsage: this.codeShift.usageCount,
+      currentLevel: this.levelDef.id,
+    });
+  }
+
+  /** Show a pending adaptive hint (survives scene restart via this field). */
+  private showPendingHint(): void {
+    if (!this.pendingHint) return;
+    const hint = this.pendingHint;
+    this.pendingHint = null;
+    this.time.delayedCall(650, () => {
+      const neural = this.groups?.npcs
+        ?.getChildren()
+        .find((n) => (n as Npc).npcName === 'NEURAL') as Npc | undefined;
+      neural?.say(hint, 'warm');
+      bus.emit('toast', { text: hint });
+    });
+  }
+
   /** Current HUD section label, passed as minimal context to NEURAL. */
   private neuralSection(): string {
     if (this.lastSection) return this.lastSection;
@@ -484,11 +535,7 @@ export class GameScene extends Phaser.Scene {
       .find((n) => (n as Npc).npcName === 'NEURAL') as Npc | undefined;
     if (!npc) return;
     const token = this.runToken;
-    void getNeuralLine('level_start', {
-      section: this.neuralSection(),
-      keysCollected: [],
-      keysRequired: required,
-    }).then((line) => {
+    void getNeuralLine('level_start', this.neuralContext([])).then((line) => {
       // Drop replies from a destroyed/restarted attempt.
       if (line && npc.active && token === this.runToken) {
         // Keep the authored tutorial lines after the generated greeting.
@@ -501,11 +548,7 @@ export class GameScene extends Phaser.Scene {
     const required = this.levelDef.keysRequired ?? 0;
     if (required === 0) return;
     const token = this.runToken;
-    void getNeuralLine('key_collected', {
-      section: this.neuralSection(),
-      keysCollected: [...gameState.keys],
-      keysRequired: required,
-    }).then((line) => {
+    void getNeuralLine('key_collected', this.neuralContext([...gameState.keys])).then((line) => {
       if (line && token === this.runToken && !this.finished) bus.emit('toast', { text: line });
     });
   }
@@ -514,11 +557,7 @@ export class GameScene extends Phaser.Scene {
     const required = this.levelDef.keysRequired ?? 0;
     if (required === 0) return;
     const token = this.runToken;
-    void getNeuralLine('terminal_locked', {
-      section: this.neuralSection(),
-      keysCollected: [...gameState.keys],
-      keysRequired: required,
-    }).then((line) => {
+    void getNeuralLine('terminal_locked', this.neuralContext([...gameState.keys])).then((line) => {
       if (line && token === this.runToken && !this.finished) bus.emit('toast', { text: line });
     });
   }
@@ -535,10 +574,15 @@ export class GameScene extends Phaser.Scene {
     const neural = this.groups.npcs
       .getChildren()
       .find((n) => (n as Npc).npcName === 'NEURAL') as Npc | undefined;
-    neural?.setLines([
-      'The terminal needs all three keys. Check your objective counter.',
-      'Look for the signal that does not match the background pattern.',
-    ]);
+    const hint = this.recordFailure('terminal');
+    if (hint) {
+      neural?.say(hint, 'warm');
+    } else {
+      neural?.setLines([
+        'The terminal needs all three keys. Check your objective counter.',
+        'Look for the signal that does not match the background pattern.',
+      ]);
+    }
     this.neuralOnTerminalLocked();
   }
 
@@ -744,6 +788,7 @@ export class GameScene extends Phaser.Scene {
     if (result === 'ignored') return;
 
     this.patchesRepaired += 1;
+    if (!this.repairedNodeLinks.includes(node.linkId)) this.repairedNodeLinks.push(node.linkId);
     node.setSequenceState('correct');
     playSfx(this, 'patch', { volume: 0.5 });
     this.burst(node.x, node.y - 20, 0x7ef2d0, 10);
@@ -780,6 +825,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (!node.repair()) return;
     this.patchesRepaired += 1;
+    if (!this.repairedNodeLinks.includes(node.linkId)) this.repairedNodeLinks.push(node.linkId);
     const bossPhaseBefore = this.boss?.phase;
     this.boss?.onPatchRepaired(this.patchesRepaired);
     if (this.boss && bossPhaseBefore !== undefined && this.boss.phase > bossPhaseBefore) {
@@ -841,6 +887,7 @@ export class GameScene extends Phaser.Scene {
 
     this.player.kill();
     this.deathsThisLevel += 1;
+    this.pendingHint = this.recordFailure('section') ?? this.pendingHint;
     const alive = gameState.loseLife();
     if (!reducedMotionEnabled()) this.cameras.main.shake(140, 0.009);
 
@@ -857,7 +904,8 @@ export class GameScene extends Phaser.Scene {
         this.player.respawn(this.respawnPoint.x, this.respawnPoint.y);
         this.cameras.main.centerOn(this.player.x, this.player.y);
         input.clearTransient();
-        bus.emit('toast', { text: 'RESTORED FROM SAFE COMMIT — KEEP GOING' });
+        bus.emit('toast', { text: 'RESTORED FROM SAFE COMMIT - KEEP GOING' });
+        this.showPendingHint();
         return;
       }
 

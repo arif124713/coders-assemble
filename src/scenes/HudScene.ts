@@ -20,6 +20,7 @@ export class HudScene extends Phaser.Scene {
   private livesText!: Phaser.GameObjects.Text;
   private keysText!: Phaser.GameObjects.Text;
   private modeText!: Phaser.GameObjects.Text;
+  private neuralText!: Phaser.GameObjects.Text;
   private keysRequired = 0;
   private section = '';
   private toast!: Phaser.GameObjects.Text;
@@ -111,6 +112,16 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.hud);
 
+    this.neuralText = this.add
+      .text(12, GAME.HEIGHT - 12, 'NEURAL ···', {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        color: '#5b6b82',
+      })
+      .setOrigin(0, 1)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.hud);
+
     this.toast = this.add
       .text(GAME.WIDTH / 2, 86, '', {
         fontFamily: GAME.FONT,
@@ -152,6 +163,10 @@ export class HudScene extends Phaser.Scene {
       bus.on('codeshift:changed', ({ debug }) => {
         this.modeText.setText(debug ? '◆ DEBUG MODE' : 'NORMAL');
         this.modeText.setColor(debug ? '#e879f9' : '#8aa4c4');
+      }),
+      bus.on('neural:status', ({ online }) => {
+        this.neuralText.setText(online ? 'NEURAL ● LIVE' : 'NEURAL ● OFFLINE');
+        this.neuralText.setColor(online ? '#7ef2d0' : '#8aa4c4');
       }),
     );
 
