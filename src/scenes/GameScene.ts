@@ -22,6 +22,7 @@ import type { PatchBridge } from '@/entities/PatchBridge';
 import type { PatchNode } from '@/entities/PatchNode';
 import type { TimedBridge } from '@/entities/TimedBridge';
 import type { Player } from '@/entities/Player';
+import { Root0Boss } from '@/entities/Root0Boss';
 import type { Spring } from '@/entities/Spring';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
@@ -80,8 +81,8 @@ export class GameScene extends Phaser.Scene {
   private runToken = 0;
   /** CODE SHIFT authority (single sync point for all debug geometry). */
   readonly codeShift = new CodeShiftController();
-  /** ROOT-0 boss in nexus-03 (Phase 3); structural type avoids a cycle here. */
-  boss?: { onCodeShiftUsed(usageCount: number): void };
+  /** ROOT-0 boss in nexus-03 (null elsewhere). */
+  boss?: Root0Boss;
   /** Debug Protocol run stats (Results screen + NEURAL context). */
   /** Sequence Lock for this level, when its JSON declares one. */
   sequenceLock: SequenceLock | null = null;
@@ -157,6 +158,19 @@ export class GameScene extends Phaser.Scene {
     const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
 
+    if (def.boss && this.level.goal) {
+      const goal = this.level.goal;
+      this.boss = new Root0Boss(this, goal.x - 300, goal.y - 220, {
+        minX: goal.x - 620,
+        maxX: goal.x - 40,
+        floorY: this.level.heightPx - GAME.TILE_SIZE * 2,
+        solids: this.level.solids,
+      });
+      bus.emit('toast', { text: 'ROOT-0 — DODGE THE FALLING BLOCKS' });
+    } else {
+      this.boss = undefined;
+    }
+
     this.setupCamera();
     this.setupCollisions();
     this.syncReality();
@@ -221,6 +235,7 @@ export class GameScene extends Phaser.Scene {
     if (this.finished || this.dying) return;
 
     this.player.update(time, delta);
+    this.boss?.tick(time, this.player.x);
     this.carryRiders();
     this.updateSection();
     this.updatePatchPrompt();
@@ -302,6 +317,22 @@ export class GameScene extends Phaser.Scene {
     if (this.level.goal) {
       this.physics.add.overlap(this.player, this.level.goal, () => {
         this.handleGoal();
+      });
+    }
+
+    if (this.boss) {
+      const boss = this.boss;
+      const hurtFromBoss = (fromX: number): void => {
+        if (boss.defeated) return;
+        if (!this.player.hurt(fromX, this.time.now)) return;
+        playSfx(this, 'hurt', { volume: 0.5 });
+        this.burst(this.player.x, this.player.y, 0xff8a8a, 6);
+        if (!gameState.loseLife()) this.gameOver();
+      };
+      this.physics.add.overlap(this.player, boss, () => hurtFromBoss(boss.x));
+      this.physics.add.overlap(this.player, boss.blocks, (_p, object) => {
+        (object as Phaser.Physics.Arcade.Image).destroy();
+        hurtFromBoss(boss.x);
       });
     }
   }
@@ -414,11 +445,22 @@ export class GameScene extends Phaser.Scene {
 
   /** Goal/terminal contact: gated by mandatory keys when the level requires them. */
   private handleGoal(): void {
+    // ROOT-0 gate: shielded in Phases 1–2; Phase 3 + keys opens the Core.
+    if (this.boss && !this.boss.defeated && this.boss.phase < 3) {
+      const now = this.time.now;
+      if (now - this.lastLockedAt >= 1600) {
+        this.lastLockedAt = now;
+        playSfx(this, 'terminal', { volume: 0.45, rate: 0.8 });
+        bus.emit('toast', { text: 'ROOT-0 SHIELD ACTIVE — PATCH ITS ARENA NODES' });
+      }
+      return;
+    }
     const required = this.levelDef.keysRequired ?? 0;
     if (gameState.keys.length < required) {
       this.lockedFeedback(required);
       return;
     }
+    this.boss?.defeat();
     this.completeLevel();
   }
 
@@ -545,7 +587,11 @@ export class GameScene extends Phaser.Scene {
     }
     bus.emit('codeshift:changed', { debug });
     bus.emit('toast', { text: debug ? 'DEBUG MODE — HIDDEN ROUTES ONLINE' : 'NORMAL MODE' });
+    const phaseBefore = this.boss?.phase;
     this.boss?.onCodeShiftUsed(this.codeShift.usageCount);
+    if (this.boss && phaseBefore !== undefined && this.boss.phase > phaseBefore) {
+      bus.emit('toast', { text: 'ROOT-0 DEFENSES ESCALATING — PATCH THE ARENA NODES' });
+    }
   }
 
   /** Apply the current reality to every debug entity atomically. */
@@ -731,6 +777,11 @@ export class GameScene extends Phaser.Scene {
     }
     if (!node.repair()) return;
     this.patchesRepaired += 1;
+    const bossPhaseBefore = this.boss?.phase;
+    this.boss?.onPatchRepaired(this.patchesRepaired);
+    if (this.boss && bossPhaseBefore !== undefined && this.boss.phase > bossPhaseBefore) {
+      bus.emit('toast', { text: 'ROOT-0 SHIELD DOWN — THE CORE IS EXPOSED' });
+    }
     this.player.playPatch(this.time.now);
 
     const linked = (this.groups.bridges.getChildren() as PatchBridge[])

@@ -2,6 +2,7 @@ import level11 from './world1/1-1.json';
 import level12 from './world1/1-2.json';
 import nexus01 from './world1/nexus-01.json';
 import nexus02 from './world1/nexus-02.json';
+import nexus03 from './world1/nexus-03.json';
 import type { LevelDef } from '@/types';
 
 /**
@@ -26,9 +27,10 @@ export const WORLDS: World[] = [
     id: 1,
     name: 'Nexus World',
     levels: [
-      // Coders Assemble campaign: two new stages, then the starter levels.
+      // Coders Assemble campaign: three stages, then the starter levels.
       nexus01 as unknown as LevelDef,
       nexus02 as unknown as LevelDef,
+      nexus03 as unknown as LevelDef,
       level11 as unknown as LevelDef,
       level12 as unknown as LevelDef,
     ],

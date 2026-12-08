@@ -40,6 +40,7 @@ export const TEX = {
   antagonist: 'antagonist',
   debugPlatform: 'debug-platform',
   debugHazard: 'debug-hazard',
+  root0: 'root0',
 } as const;
 
 /** Hero sheet: 12 frames of 32×32 (0 idle, 1–4 run, 5 jump, 6 fall, 7 hurt,
@@ -868,6 +869,55 @@ function drawDebugHazard(ctx: Ctx): void {
   ctx.fillRect(15, 6, 2, 3);
 }
 
+/** ROOT-0: angular rogue-AI core guardian — fins, visor slit, diamond core. */
+function drawRoot0(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 128, 160);
+  const cx = 64;
+  // side fins (original silhouette)
+  ctx.fillStyle = '#241a3d';
+  ctx.beginPath(); ctx.moveTo(cx - 24, 30); ctx.lineTo(cx - 58, 6); ctx.lineTo(cx - 52, 44); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(cx + 24, 30); ctx.lineTo(cx + 58, 6); ctx.lineTo(cx + 52, 44); ctx.closePath(); ctx.fill();
+  // angular helmet
+  ctx.fillStyle = '#2b2340';
+  ctx.beginPath();
+  ctx.moveTo(cx - 34, 18); ctx.lineTo(cx + 34, 18); ctx.lineTo(cx + 28, 74); ctx.lineTo(cx + 10, 88);
+  ctx.lineTo(cx - 10, 88); ctx.lineTo(cx - 28, 74); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#3d3159';
+  ctx.beginPath();
+  ctx.moveTo(cx - 26, 24); ctx.lineTo(cx + 26, 24); ctx.lineTo(cx + 22, 68); ctx.lineTo(cx - 22, 68);
+  ctx.closePath(); ctx.fill();
+  // crown antenna + tip light
+  ctx.fillRect(cx - 2, 2, 4, 18);
+  ctx.fillStyle = '#e879f9';
+  ctx.fillRect(cx - 3, 0, 6, 6);
+  // horizontal visor slit (magenta)
+  ctx.fillStyle = '#f0abfc';
+  ctx.fillRect(cx - 24, 48, 48, 6);
+  ctx.fillStyle = 'rgba(240,171,252,0.35)';
+  ctx.fillRect(cx - 28, 51, 56, 3);
+  // jaw vents
+  ctx.fillStyle = '#171126';
+  ctx.fillRect(cx - 12, 74, 24, 4);
+  // torso: tapered armor with diamond core
+  ctx.fillStyle = '#241a3d';
+  ctx.beginPath();
+  ctx.moveTo(cx - 30, 92); ctx.lineTo(cx + 30, 92); ctx.lineTo(cx + 22, 152); ctx.lineTo(cx - 22, 152);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(10,6,24,0.85)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx - 28, 112); ctx.lineTo(cx + 28, 112); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx - 25, 132); ctx.lineTo(cx + 25, 132); ctx.stroke();
+  // diamond core (magenta)
+  ctx.fillStyle = '#c026d3';
+  ctx.beginPath();
+  ctx.moveTo(cx, 100); ctx.lineTo(cx + 12, 118); ctx.lineTo(cx, 136); ctx.lineTo(cx - 12, 118);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#f5d0fe';
+  ctx.beginPath();
+  ctx.moveTo(cx, 108); ctx.lineTo(cx + 6, 118); ctx.lineTo(cx, 128); ctx.lineTo(cx - 6, 118);
+  ctx.closePath(); ctx.fill();
+}
+
 /** NEURAL portrait: abstract holographic AI face in cyan scan rings. */
 function drawNeuralAvatar(ctx: Ctx): void {
   const cx = 48;
@@ -987,6 +1037,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.debugHazard, 32, 32, drawDebugHazard);
   makeCanvas(scene, TEX.neuralAvatar, 96, 96, drawNeuralAvatar);
   makeCanvas(scene, TEX.antagonist, 128, 192, drawAntagonist);
+  makeCanvas(scene, TEX.root0, 128, 160, drawRoot0);
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);

@@ -581,3 +581,82 @@ test('sequence lock resets on wrong order and timed bridge expires/reactivates',
   expect((await seqState()).timedOnline).toBe(true);
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('ROOT-0 boss: shift opens phase 2, patches open phase 3, keys finish', async ({ page }) => {
+  const errors = collectErrors(page);
+  await bootToTitle(page);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('u');
+  await page.waitForTimeout(500);
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(150);
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(200);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(
+    () => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      return game.scene.isActive('Game') && game.scene.getScene('Game')?.levelDef?.id === 'nexus-03';
+    },
+    null,
+    { timeout: 10000 },
+  );
+  const bossState = () =>
+    page.evaluate(() => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      const scene = game.scene.getScene('Game');
+      return { phase: scene.boss?.phase ?? null, defeated: scene.boss?.defeated ?? null };
+    });
+  expect((await bossState()).phase).toBe(1);
+
+  // Phase 2 via first CODE SHIFT (player at spawn, not embedded).
+  await page.keyboard.press('q');
+  await page.waitForTimeout(500);
+  expect((await bossState()).phase).toBe(2);
+
+  // Patch both arena nodes (teleport in tests only) -> Phase 3.
+  for (const link of ['boss-a', 'boss-b']) {
+    await page.evaluate((linkId) => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      const scene = game.scene.getScene('Game');
+      const node = scene.groups.patchNodes.getChildren().find((n: any) => n.linkId === linkId);
+      scene.player.body.reset(node.x, node.y - 22);
+    }, link);
+    await page.waitForTimeout(400);
+    await page.keyboard.press('e');
+    await page.waitForTimeout(600);
+  }
+  expect((await bossState()).phase).toBe(3);
+
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(() => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      const scene = game.scene.getScene('Game');
+      const key = scene.groups.keys.getChildren()[0];
+      scene.player.body.reset(key.x, key.y);
+    });
+    await page.waitForTimeout(500);
+  }
+
+  await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const scene = game.scene.getScene('Game');
+    scene.player.body.reset(scene.level.goal.x, scene.level.goal.y - 30);
+  });
+  await page.waitForFunction(
+    () => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      const scene = game.scene.getScene('Game');
+      return game.scene.isActive('Ending') || scene?.boss?.defeated === true;
+    },
+    null,
+    { timeout: 10000 },
+  );
+  await page.waitForFunction(
+    () => (window as { __DECODIFY__?: any }).__DECODIFY__.scene.isActive('Ending'),
+    null,
+    { timeout: 10000 },
+  );
+  expect(errors, errors.join('\n')).toEqual([]);
+});
