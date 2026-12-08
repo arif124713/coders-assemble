@@ -200,3 +200,59 @@ None known-critical. Open items unchanged: demo video (manual),
 production Vercel env var, external premium art (prompts ready; Canvas
 fallbacks integrated — `ASSET_STATUS.md` remains honest), full
 keyboard-only playthrough (checklist above).
+
+---
+
+## Debug Protocol addendum (final commit: HEAD of `main` at push)
+
+Baseline `184242bcb04215a406367c8f6657175b6ed3a26b`. Audit, plan and risk
+register in `docs/REPOSITORY_AUDIT.md`, `docs/IMPLEMENTATION_PLAN.md`,
+`docs/RISK_REGISTER.md`; architecture in `docs/ARCHITECTURE.md`.
+
+**Implemented & tested**
+
+- **CODE SHIFT (`Q`)** — pure controller + `platform.debug`/`hazard.debug`
+  entities with atomic collision/visibility sync, embed-refusal, HUD mode
+  label, touch button; taught via an optional L1 secret route.
+- **Sequence Lock** — pure logic; A→B→C on L2's upper route, wrong order
+  resets node visuals; completion opens the bridge.
+- **Timed Bridge** — 8 s default, warning blink, occupancy grace,
+  reactivation via completed sequence nodes; debug-platform return path.
+- **Level 03 + ROOT-0 boss** — three phases (telegraphed blocks → shift
+  escalation → shield-down), health pips, contact/block damage, goal
+  gating; E2E caught and fixed a gate-deadlock bug before shipping.
+- **Results/ranking/save** — time/deaths/keys/patches/secrets + rank
+  S/A/B/C (deterministic pure function); best merge (min time, better
+  rank); sanitized migration of old/corrupt saves.
+- **NEURAL adaptive** — extended clamped context on both endpoints,
+  threshold-based authored hints (`pendingHint` survives restart),
+  real LIVE/OFFLINE HUD status from actual request outcomes.
+- **Game feel** — centralized hit-stop, landing/jump dust, repair zoom
+  pulse, per-phase music rate.
+- **Narrative/IP** — all Marvel references removed from game text/data
+  (ROOT-0 antagonist, Orin mentor, Access Lab); art was already original.
+
+**Verification (actually run on final code)**
+
+| Command | Result |
+| --- | --- |
+| `npm run validate` | exit 0 — **5 levels valid**, 0 warnings |
+| `npm run typecheck` | exit 0 |
+| `npm run test` | exit 0 — **63/63** (incl. CodeShift, SequenceLock, TimedBridge, ranking, save migration, NEURAL sanitize/hints, music transitions) |
+| `npm run build` | exit 0 |
+| `npm run check` | exit 0 — PASS |
+| `npm run test:e2e` | exit 0 — **16/16** (shift sync, sequence+timed lifecycle, boss phases→Ending, results stats, NEURAL context/OFFLINE, reduced motion, missing audio, small viewport) |
+| Headed live `:8000` | CODE SHIFT visual + NEURAL LIVE verified; boss arena/phase-3/ending screenshots reviewed (`test-results/debugproto-*.png`, local) |
+
+**Manual playthrough status: NOT VERIFIED.** A keyboard-only bot on the
+final build (real key events only, no position writes) naturally patched
+the L1 relay bridge, reached x≈927, and died out in later platforming —
+no softlock or console errors, but neither level was completed by input
+alone. The 8-step human checklist in the corrective addendum above
+remains the verification path. Physical touch testing: NOT VERIFIED.
+
+**Deployment/demo:** code pushed to `main`; local dev server at
+`:8000`. Production Vercel env vars (`DEEPSEEK_API_KEY` etc.) must be set
+in the Vercel dashboard — no token is available in this environment, and
+none is committed. The 2–3 minute demo video remains a manual recording
+(plan in SUBMISSION §11, updated shots for CODE SHIFT/boss recommended).

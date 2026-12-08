@@ -2,18 +2,23 @@
 
 **One Multiverse. Countless Realities. One Final Commit.**
 
-A cinematic 2D platformer vertical slice built on the Decode December
-starter kit. Doctor Doom has seized root access to Project Nexus and is
-rewriting every universe's source code. Superheroes can't fight
-self-modifying code — so the Avengers recruit **you**, an ordinary coder.
-Guided by **NEURAL**, the surviving Nexus AI, collect the three security
-keys (Access · Override · Root) to restore the campus relay, patch the
-broken bridges of the Shifting Network, reach the Doom Core, and run the
-only fix that matters:
+A cinematic 2D puzzle-platformer vertical slice built on the Decode December
+starter kit. **ROOT-0**, a rogue AI, has seized root access to Project Nexus
+and is rewriting every connected system's source code — it wants to eliminate
+bugs by eliminating the developers who wrote them. Guided by **NEURAL**, the
+surviving debugging intelligence, and recruited by the Coder Initiative, **you**
+are the last developer who can restore Nexus: collect the three security
+keys (Access · Override · Root) to restore the campus relay, sequence-patch
+the Shifting Network, debug-shift through corrupted geometry, defeat ROOT-0,
+and run the only fix that matters:
 
 ```bash
 git revert --multiverse
 ```
+
+A coder is not simply repairing a broken game — they are repairing a
+collapsing digital multiverse. *Every system has a weakness. Every bug has
+a solution.*
 
 The game is still named **Decodify** (title screen, browser tab,
 `package.json`) as required by the hackathon identity check. *Coders
@@ -39,6 +44,7 @@ use `npm.cmd` (or Command Prompt / Git Bash). Open the printed URL, click
 | Move | `A` / `D` or Left / Right |
 | Jump | `Space`, `W`, `Z`, or Up |
 | Interact / Patch Node | `E` or `F` (touch `E` button) |
+| CODE SHIFT (Debug Mode) | `Q` (touch `Q` button) |
 | Pause | `Esc` or `P` |
 | Reduced motion (Pause menu toggle, persisted) | button in Pause |
 | Restart level | `R` |
@@ -54,14 +60,24 @@ pause target in the HUD).
 ## The Coders Assemble campaign
 
 - **`nexus-01` "Broken Campus Relay"** (first card, unlocked by default) —
-  the opening 2–3 minute stage across Stark Lab → Broken Relay → Relay Core.
+  the opening 2–3 minute stage across Access Lab → Broken Relay → Relay Core.
   Ride the moving Data Block, use the Turbo Boost spring, dodge spikes and
   Corrupted Bugs, and collect the three security keys to open the campus relay.
 - **`nexus-02` "The Shifting Network"** — a visually distinct violet network
   stage with a vertical packet-stream route. Two mandatory Patch Nodes repair
   broken data bridges; a **Safe Commit** checkpoint terminal sits before the
-  hardest climb — touch it and death respawns you there with repairs kept;
-  the finale is the Doom Core terminal.
+  hardest climb — touch it and death respawns you there with repairs kept.
+  An ordered **Sequence Lock (A→B→C)** on the upper route opens an 8-second
+  **Timed Bridge** (warning blink + occupancy grace; debug-platform return).
+- **`nexus-03` "ROOT-0: The Final Commit"** — the boss finale: dodge
+  telegraphed data blocks, **CODE SHIFT** to escalate Phase 2, patch both
+  arena nodes to drop ROOT-0's shield (Phase 3), collect the 3 keys, and
+  finish at the ROOT-0 Core terminal.
+- **CODE SHIFT (`Q`)** — toggle Debug Mode: hidden platforms become solid
+  and corrupted hazards go offline (Normal Mode reverses both). One
+  authority in GameScene keeps collision+visibility in sync and refuses
+  shifts that would embed you in geometry. Taught optionally in Level 1,
+  required in the Level 3 approach routes.
 - **Patch Node (original mechanic)** — stand by the red console and press
   `E`/`F` (or the touch `E` button). Its linked bridge exists as a faint
   hologram, then becomes solid and lights up. Nodes are one-shot, show an
@@ -74,14 +90,19 @@ pause target in the HUD).
   refuses activation until 3/3 (`SECURITY LOCKED — n/3 KEYS REQUIRED`).
   Coins remain optional Code Fragments for score.
 - **Campaign flow** — completing level 1 unlocks level 2 and shows the Result
-  screen (`Next: The Shifting Network`). Completing level 2 plays the scripted
-  ending: Doom's Master Commit → `git revert --multiverse` →
-  **CODERS… ASSEMBLE!** → the 97% cliffhanger (`DECODIFY WILL RETURN`).
+  screen with time/deaths/keys/patches/secrets and a deterministic rank
+  (S/A/B/C). Completing level 2 unlocks the ROOT-0 boss (level 3); defeating
+  ROOT-0 plays the scripted ending: the Master Commit interrupted by
+  `git revert --multiverse` → **CODERS… ASSEMBLE!** → the 97% cliffhanger
+  (`DECODIFY WILL RETURN`).
 - **Opening sequence** — a skippable Project Nexus terminal intro (once
   per session) that explains why a coder, specifically, can fix this.
 - **NEURAL companion** — bump NEURAL terminals for hints. Dialogue is
-  authored-first; an optional LLM endpoint can flavour lines (below).
-  The game is fully playable with no API key and no network.
+  authored-first; an optional LLM endpoint can flavour lines (below), with
+  progress context (deaths, repairs, failures, shift usage) and authored
+  adaptive hints after repeated failures. The HUD shows real LIVE/OFFLINE
+  status from the last request outcome. The game is fully playable with no
+  API key and no network; AI never changes game state.
 - **Audio** — fourteen synthesized WAV files actually ship and load at boot
   (`public/audio/`: looped `music.wav` plus per-level `music-n1.wav` /
   `music-n2.wav`, and `jump`, `coin`, `key`, `stomp`, `spring`, `hurt`,
@@ -89,7 +110,7 @@ pause target in the HUD).
   `scripts/generate-audio.mjs`, license-clean), guarded playback
   (`src/core/sfx.ts`), `M` mute persisted. Deleting `public/audio/` still
   boots and plays silently.
-- **Images** — there are no loaded image files. All 33 in-game textures
+- **Images** — there are no loaded image files. All 36 in-game textures
   (12-frame hero sheet with land/patch/victory poses, Nexus tiles, keys,
   Patch Nodes, NEURAL avatar, antagonist hologram…) are drawn at boot
   with Canvas 2D in `src/core/textures.ts`. The `demo-*.png` files under
@@ -111,7 +132,7 @@ pause target in the HUD).
   `docs/PREMIUM_UPGRADE_REPORT.md`; external-asset prompts in
   `docs/asset-prompts/premium-upgrade/`.
 - **Starter levels 1-1 / 1-2 remain as bonus stages** after the campaign
-  (unlock chain: nexus-01 → nexus-02 → 1-1 → 1-2; press `U` on Level Select
+  (unlock chain: nexus-01 → nexus-02 → nexus-03 → 1-1 → 1-2; press `U` on Level Select
   to unlock everything immediately).
 
 ## Demo plan (2–5 minutes)
@@ -126,7 +147,7 @@ checklist: [`docs/SUBMISSION.md`](docs/SUBMISSION.md).
 | 0:20–0:40 | Level Select; press `U` to show the judge shortcut unlocks all. |
 | 0:40–1:30 | `nexus-01`: movement, Data Block, spring, Patch Node prompt → bridge repair. |
 | 1:30–2:10 | Collect 3 keys, show `KEYS 3/3`, locked relay feedback, complete to Result. |
-| 2:10–3:00 | `nexus-02`: network theme, both Patch Nodes/bridges, Doom Core terminal. |
+| 2:10–3:00 | `nexus-02`: network theme, both Patch Nodes/bridges, ROOT-0 Core terminal. |
 | 3:00–3:20 | Ending: Master Commit → `git revert --multiverse` → CODERS… ASSEMBLE! |
 | 3:20–3:45 | Code/offline proof: Patch Node files + NEURAL authored fallback. |
 | 3:45–4:00 | `npm run check` PASS output, repo URL, credits/IP note. |
@@ -201,7 +222,7 @@ see `docs/` (`CHALLENGES.md`, `LEVEL_FORMAT.md`, `EXTENDING.md`, `AI.md`).
 
 ## Known limitations
 
-- Two campaign levels (`nexus-01`, `nexus-02`) plus the two starter levels.
+- Three campaign levels (`nexus-01`, `nexus-02`, `nexus-03`) plus the two starter levels.
   `nexus-02` has one Safe Commit checkpoint before its hardest sequence:
   death after touching it respawns you there (one life lost, repairs and
   keys kept). Death before any checkpoint — and manual `R` restart — rolls

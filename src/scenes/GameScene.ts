@@ -179,9 +179,9 @@ export class GameScene extends Phaser.Scene {
 
     if (def.boss && this.level.goal) {
       const goal = this.level.goal;
-      this.boss = new Root0Boss(this, goal.x - 300, goal.y - 220, {
-        minX: goal.x - 620,
-        maxX: goal.x - 40,
+      this.boss = new Root0Boss(this, goal.x - 800, goal.y - 220, {
+        minX: 700,
+        maxX: goal.x - 60,
         floorY: this.level.heightPx - GAME.TILE_SIZE * 2,
         solids: this.level.solids,
       });

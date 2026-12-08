@@ -107,26 +107,76 @@ test('capture campaign screens', async ({ page }) => {
   await page.waitForTimeout(800);
   await page.screenshot({ path: 'test-results/shot-game2-start.png' });
 
-  const nodes = await page.evaluate(() => {
+  const nodes: Array<{ x: number; y: number; link: string }> = await page.evaluate(() => {
     const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
     const gameScene = game.scene.getScene('Game');
     return gameScene.groups.patchNodes.getChildren().map((node: any) => ({
       x: node.x,
       y: node.y,
+      link: node.linkId as string,
     }));
   });
-  await teleport(page, nodes[0].x, nodes[0].y - 24);
+  const byLink = (link: string) => nodes.find((n) => n.link === link) ?? nodes[0];
+  const relayNode = byLink('relay-bridge');
+  const coreNode = byLink('core-bridge');
+  await teleport(page, relayNode.x, relayNode.y - 24);
   await page.screenshot({ path: 'test-results/shot-game2-patch1.png' });
   await page.keyboard.press('e');
   await page.waitForTimeout(600);
   await page.screenshot({ path: 'test-results/shot-game2-bridge1.png' });
 
-  await teleport(page, nodes[1].x - 20, nodes[1].y - 24);
+  await teleport(page, coreNode.x - 20, coreNode.y - 24);
   await page.screenshot({ path: 'test-results/shot-game2-patch2.png' });
   await page.keyboard.press('e');
   await page.waitForTimeout(600);
   await page.screenshot({ path: 'test-results/shot-game2-bridge2.png' });
 
+  await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const gameScene = game.scene.getScene('Game');
+    gameScene.player.body.reset(gameScene.level.goal.x, gameScene.level.goal.y - 30);
+  });
+  await page.waitForFunction(
+    () => (window as { __DECODIFY__?: any }).__DECODIFY__.scene.isActive('Result'),
+    null,
+    { timeout: 8000 },
+  );
+  await page.screenshot({ path: 'test-results/shot-result-level2.png' });
+
+  // Level 3 boss finale: shift, patch arena nodes, keys, core -> Ending.
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(
+    () => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      return game.scene.isActive('Game') && game.scene.getScene('Game')?.levelDef?.id === 'nexus-03';
+    },
+    null,
+    { timeout: 8000 },
+  );
+  await page.waitForTimeout(1600);
+  await page.screenshot({ path: 'test-results/shot-game3-boss.png' });
+  await page.keyboard.press('q');
+  await page.waitForTimeout(500);
+  for (const link of ['boss-a', 'boss-b']) {
+    await page.evaluate((linkId) => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      const gameScene = game.scene.getScene('Game');
+      const node = gameScene.groups.patchNodes.getChildren().find((n: any) => n.linkId === linkId);
+      gameScene.player.body.reset(node.x, node.y - 22);
+    }, link);
+    await page.waitForTimeout(400);
+    await page.keyboard.press('e');
+    await page.waitForTimeout(550);
+  }
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(() => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      const gameScene = game.scene.getScene('Game');
+      const key = gameScene.groups.keys.getChildren()[0];
+      if (key) gameScene.player.body.reset(key.x, key.y);
+    });
+    await page.waitForTimeout(450);
+  }
   await page.evaluate(() => {
     const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
     const gameScene = game.scene.getScene('Game');

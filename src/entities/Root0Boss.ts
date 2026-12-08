@@ -29,6 +29,7 @@ export class Root0Boss extends Phaser.Physics.Arcade.Sprite {
   readonly blocks: Phaser.Physics.Arcade.Group;
 
   private baseY: number;
+  private lastTickAt = 0;
   private nextAttackAt = 0;
   private pendingBlock: { x: number; at: number } | null = null;
   private bar: Phaser.GameObjects.Graphics;
@@ -71,7 +72,7 @@ export class Root0Boss extends Phaser.Physics.Arcade.Sprite {
     this.bar.clear();
     const w = 104;
     const segW = (w - 8) / 3;
-    const y = -92;
+    const y = 0; // graphics origin is positioned above the boss each tick
     const filled = 4 - this.phase;
     for (let i = 0; i < 3; i++) {
       this.bar.fillStyle(i < filled ? 0xe879f9 : 0x2a2440, 0.95);
@@ -106,6 +107,13 @@ export class Root0Boss extends Phaser.Physics.Arcade.Sprite {
   /** Called every frame by GameScene (boss exists only in nexus-03). */
   tick(time: number, playerX: number): void {
     if (this.defeated) return;
+    const dt = Phaser.Math.Clamp((time - this.lastTickAt) / 1000, 0, 0.05);
+    this.lastTickAt = time;
+    // Drift toward a hover point ahead of the player (arena-bounded), so
+    // the guardian is present in frame during the encounter.
+    const desiredX = Phaser.Math.Clamp(playerX + 240, this.opts.minX, this.opts.maxX);
+    const diff = desiredX - this.x;
+    this.x += Phaser.Math.Clamp(diff, -110 * dt, 110 * dt);
     this.y = this.baseY + Math.sin(time / 620) * 6;
     this.bar.setPosition(this.x - 52, this.y - 84);
     this.setFlipX(playerX < this.x);

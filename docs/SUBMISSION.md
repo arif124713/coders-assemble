@@ -129,10 +129,10 @@ Run on 2026-12-08 from `_starter_audit`:
 | --- | --- |
 | `npm run validate` | **PASS** — 4 levels valid, 0 warnings |
 | `npm run typecheck` | **PASS** — exit 0 |
-| `npm run test` | **PASS** — 39/39 unit tests across 6 files (incl. music-transition state machine) |
+| `npm run test` | **PASS** — 63/63 unit tests across 11 files (incl. CodeShift, SequenceLock, TimedBridge, ranking, save migration, NEURAL sanitize/hints, music transitions) |
 | `npm run build` | **PASS** — production bundle written to `dist/` |
 | `npm run check` | **PASS** — identity, secret scan, validate, typecheck, tests and build all passed |
-| `npm run test:e2e` | **PASS** — 11/11 Playwright tests (boot, movement, pause/resume/restart, Safe Commit checkpoint respawn, starter unlock, campaign, corruption-surge state, missing-audio boot, small-viewport fit, NEURAL dialogue replacement, reduced-motion calm-on-resume) |
+| `npm run test:e2e` | **PASS** — 16/16 Playwright tests (incl. CODE SHIFT sync, sequence+timed lifecycle, boss phases to Ending, results stats, NEURAL context/OFFLINE) |
 | Live browser vs `npm run dev` (manual script, port 4318) | **PASS** — 19/19 checks: START-button click path, `U`, Mira intro text, keyboard move/jump, live `source:'llm'` NEURAL for all 3 events incl. the speech bubble, both Patch Nodes, checkpoint activation, Ending, 9 WAV files loaded, 0 PNG requests, no page errors |
 | Live offline fallback (same browser, `/api/neural` aborted) | **PASS** — NEURAL kept its authored first line and the player kept moving with zero page errors |
 | Cinematic live run vs dev server on `:8000` (headed Chromium) | **PASS** — 14/14 checks after fixing one bug it caught: Ending `zoomTo` argument order (zoom became 1000×/black screen) corrected to this Phaser version's `zoomTo(zoom, duration)` signature and re-verified (hologram alpha 0.9, zoom 1.12 → 1). Intro hologram, NEURAL typewriter panel, patch sweep, checkpoint, pause brackets and all 14 WAVs verified; screenshots in `test-results/cine-*.png` (local only) |
@@ -307,3 +307,28 @@ prompts/status: `docs/asset-prompts/premium-upgrade/`).
   and synth analogues above are the integrated assets.
 - **D. Not implemented:** Compile Pulse; produced-audio variants; any
   geometry/objective changes (none made, by design).
+
+## 14. Debug Protocol upgrade
+
+Full report: `docs/PREMIUM_UPGRADE_REPORT.md` (addendum), audit/plan/risk:
+`docs/REPOSITORY_AUDIT.md`, `docs/IMPLEMENTATION_PLAN.md`,
+`docs/RISK_REGISTER.md`; architecture: `docs/ARCHITECTURE.md`.
+
+- **CODE SHIFT (`Q`)** — two-reality controller with atomic collision/
+  visibility sync and embed-refusal; taught on an optional L1 route.
+- **Sequence Lock + Timed Bridge (L2)** — A→B→C upper-route patches open
+  an 8 s temporal bridge (warning + occupancy grace + debug return).
+- **Level 03 ROOT-0 boss** — three phases (blocks → shift escalation →
+  shield-down), 3 keys, Safe Commit, Ending via `git revert --multiverse`.
+- **Results/ranking/save** — time, deaths, keys, patches, secrets, rank
+  S/A/B/C; additive save migration (old saves preserved, tested).
+- **NEURAL adaptive** — progress/failure context (clamped server-side),
+  threshold-based authored hints, real LIVE/OFFLINE HUD status.
+- **Game feel** — centralized hit-stop, landing/jump dust, repair zoom
+  pulse, per-phase music intensity.
+- **Narrative/IP** — Marvel references removed from game text/data
+  (ROOT-0/Orin/Access Lab); all art remains original Canvas/synth.
+- **Verification:** `check` PASS, unit **63/63**, E2E **16/16**, headed
+  live screenshots reviewed. Full keyboard-only playthrough and physical
+  touch testing remain **NOT VERIFIED** (honest status + manual checklist
+  in the report addendum); demo video still to be recorded manually.
