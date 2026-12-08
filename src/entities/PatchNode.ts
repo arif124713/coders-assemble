@@ -1,0 +1,91 @@
+import Phaser from 'phaser';
+import { DEPTH, GAME } from '@/config/game';
+import { TEX } from '@/core/textures';
+import type { GameScene } from '@/scenes/GameScene';
+
+/**
+ * Patch Node — the original Coders Assemble mechanic.
+ *
+ * Stand on the repaired console and press E (or the touch `E` button) to run
+ * a patch. Linked data bridges become solid and visible. A node is one-shot;
+ * if the player walks away before interacting, the bridge simply stays broken
+ * and can be patched later. Nothing here can permanently softlock progress.
+ */
+export class PatchNode extends Phaser.Physics.Arcade.Image {
+  declare body: Phaser.Physics.Arcade.StaticBody;
+
+  readonly linkId: string;
+  repaired = false;
+
+  private prompt: Phaser.GameObjects.Text;
+  private glow: Phaser.GameObjects.Arc;
+
+  constructor(scene: GameScene, x: number, y: number, linkId: string) {
+    super(scene, x, y, TEX.patchNodeOff);
+    this.linkId = linkId;
+    this.setOrigin(0.5, 1);
+    this.y = y + GAME.TILE_SIZE / 2;
+    this.setDepth(DEPTH.items);
+    scene.add.existing(this);
+    scene.physics.add.existing(this, true);
+    this.body.setSize(28, 46);
+    this.body.setOffset(2, 2);
+    scene.groups.patchNodes.add(this);
+
+    this.glow = scene.add
+      .circle(this.x, this.y - 22, 24, 0x22d3ee, 0.06)
+      .setDepth(DEPTH.items - 1)
+      .setAlpha(0);
+    scene.tweens.add({
+      targets: this.glow,
+      scale: 1.18,
+      alpha: { from: 0.1, to: 0.03 },
+      duration: 900,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+
+    this.prompt = scene.add
+      .text(this.x, this.y - 58, 'E  PATCH', {
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
+        color: '#05080d',
+        backgroundColor: '#22d3ee',
+        padding: { x: 5, y: 3 },
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(DEPTH.items + 2)
+      .setAlpha(0);
+
+    this.once('destroy', () => {
+      this.prompt.destroy();
+      this.glow.destroy();
+    });
+  }
+
+  /** Show the prompt only when the player is close enough to interact. */
+  setNearby(near: boolean): void {
+    const visible = near && !this.repaired;
+    this.prompt.setAlpha(visible ? 1 : 0);
+    this.glow.setAlpha(visible ? 1 : 0);
+  }
+
+  /** Apply the patch. Returns false when already repaired. */
+  repair(): boolean {
+    if (this.repaired) return false;
+    this.repaired = true;
+    this.setTexture(TEX.patchNodeOn);
+    this.prompt.setAlpha(0);
+    this.glow.setFillStyle(0x7ef2d0, 0.08);
+    this.scene.tweens.add({
+      targets: this,
+      scaleX: 1.12,
+      scaleY: 0.9,
+      duration: 90,
+      yoyo: true,
+      ease: 'Quad.easeOut',
+    });
+    return true;
+  }
+}

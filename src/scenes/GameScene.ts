@@ -1,0 +1,597 @@
+import Phaser from 'phaser';
+import { DEPTH, GAME, SCENES } from '@/config/game';
+import { TUNING } from '@/config/physics';
+import { resolveTheme } from '@/config/theme';
+import { createBackground } from '@/core/background';
+import { playSfx, startMusic, toggleMute } from '@/core/sfx';
+import { bus } from '@/core/EventBus';
+import { TEX } from '@/core/textures';
+import { getNeuralLine } from '@/ai/neural';
+import { createPlayer } from '@/content/player';
+import type { Coin } from '@/entities/Coin';
+import type { Enemy } from '@/entities/Enemy';
+import type { MovingPlatform } from '@/entities/MovingPlatform';
+import type { Npc } from '@/entities/Npc';
+import { KEY_STYLE, type ObjectiveKey } from '@/entities/ObjectiveKey';
+import type { PatchBridge } from '@/entities/PatchBridge';
+import type { PatchNode } from '@/entities/PatchNode';
+import type { Player } from '@/entities/Player';
+import type { Spring } from '@/entities/Spring';
+import { getLevel, nextLevel } from '@/levels/worlds';
+import { gameState } from '@/systems/GameState';
+import { input } from '@/systems/InputManager';
+import { LevelManager } from '@/systems/LevelManager';
+import { save } from '@/systems/SaveManager';
+import { TuningPanel } from '@/ui/TuningPanel';
+import type { LevelDef, RunResult } from '@/types';
+
+export interface WorldGroups {
+  coins: Phaser.Physics.Arcade.Group;
+  keys: Phaser.Physics.Arcade.Group;
+  enemies: Phaser.Physics.Arcade.Group;
+  npcs: Phaser.Physics.Arcade.StaticGroup;
+  springs: Phaser.Physics.Arcade.StaticGroup;
+  hazards: Phaser.Physics.Arcade.StaticGroup;
+  platforms: Phaser.Physics.Arcade.Group;
+  patchNodes: Phaser.Physics.Arcade.StaticGroup;
+  bridges: Phaser.Physics.Arcade.StaticGroup;
+}
+
+interface GameSceneData {
+  levelId?: string;
+}
+
+/**
+ * The level scene: builds the world, owns the player, and resolves every
+ * interaction (collect, stomp, hurt, bounce, finish).
+ *
+ * Deliberately flat — you can read it top to bottom. Systems live in
+ * `src/systems` so this file stays about *rules*, not plumbing.
+ */
+export class GameScene extends Phaser.Scene {
+  groups!: WorldGroups;
+  level!: LevelManager;
+  player!: Player;
+  levelDef!: LevelDef;
+
+  private finished = false;
+  private dying = false;
+  private lastLockedAt = 0;
+  private lastSection = '';
+  private nearPatchNode?: PatchNode;
+  private tuning?: TuningPanel;
+  /** Last-seen platform positions, so we can compute their per-frame motion. */
+  private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
+
+  constructor() {
+    super(SCENES.GAME);
+  }
+
+  create(data: GameSceneData): void {
+    const levelId = data.levelId ?? gameState.currentLevelId;
+    const def = getLevel(levelId);
+    if (!def) {
+      this.scene.start(SCENES.LEVEL_SELECT);
+      return;
+    }
+
+    this.levelDef = def;
+    this.finished = false;
+    this.dying = false;
+    this.lastSection = '';
+    this.nearPatchNode = undefined;
+    this.platformPrev.clear();
+    gameState.startLevel(def.id);
+    input.clearTransient();
+
+    this.physics.world.gravity.y = TUNING.gravity;
+
+    const theme = resolveTheme(def.theme);
+    createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE);
+
+    this.groups = {
+      coins: this.physics.add.group({ allowGravity: false }),
+      keys: this.physics.add.group({ allowGravity: false }),
+      enemies: this.physics.add.group(),
+      npcs: this.physics.add.staticGroup(),
+      springs: this.physics.add.staticGroup(),
+      hazards: this.physics.add.staticGroup(),
+      platforms: this.physics.add.group({ allowGravity: false }),
+      patchNodes: this.physics.add.staticGroup(),
+      bridges: this.physics.add.staticGroup(),
+    };
+
+    this.level = new LevelManager(
+      this,
+      def,
+      theme.tileTint ?? 0xffffff,
+      theme.tileStyle ?? 'grass',
+    );
+    this.level.build();
+    this.level.goal?.setUnlocked(
+      (def.keysRequired ?? 0) === 0 || gameState.keys.length >= (def.keysRequired ?? 0),
+    );
+
+    const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
+    this.player = createPlayer(this, spawn.x, spawn.y);
+
+    this.setupCamera();
+    this.setupCollisions();
+    this.enhanceNeuralDialogue();
+
+    // HUD is a parallel scene so it never scrolls or fades with the camera.
+    this.scene.launch(SCENES.HUD, { levelId: def.id });
+    this.scene.bringToTop(SCENES.HUD);
+
+    bus.emit('level:started', {
+      levelId: def.id,
+      name: def.name,
+      hint: def.hint,
+      lives: gameState.lives,
+      coins: gameState.coins,
+      score: gameState.score,
+    });
+
+    this.bindKeys();
+
+    this.events.once('shutdown', () => {
+      // World may already be torn down by the time shutdown fires.
+      try {
+        this.physics?.world?.resume();
+      } catch {
+        // Scene is going away anyway.
+      }
+      this.scene.stop(SCENES.HUD);
+      this.tuning?.destroy();
+      this.tuning = undefined;
+    });
+  }
+
+  override update(time: number, delta: number): void {
+    if (!this.level || !this.player) return;
+    // Freeze the whole playfield while the tuning panel is open.
+    if (this.tuning?.isOpen) return;
+
+    // Live-tunable gravity.
+    this.physics.world.gravity.y = TUNING.gravity;
+
+    if (this.finished || this.dying) return;
+
+    this.player.update(time, delta);
+    this.carryRiders();
+    this.updateSection();
+    this.updatePatchPrompt();
+    if (input.consumeInteract()) this.tryPatch();
+
+    if (this.player.y > this.level.heightPx + 120) this.killPlayer();
+  }
+
+  /* ------------------------------------------------------------- setup */
+
+  private setupCamera(): void {
+    const cam = this.cameras.main;
+    cam.setBounds(0, 0, this.level.widthPx, Math.max(this.level.heightPx, GAME.HEIGHT));
+    cam.startFollow(this.player, true, 0.14, 0.14);
+    cam.setDeadzone(150, 90);
+    cam.fadeIn(220, 0, 0, 0);
+  }
+
+  private setupCollisions(): void {
+    this.physics.add.collider(this.player, this.level.solids);
+    this.physics.add.collider(this.player, this.level.oneways);
+    this.physics.add.collider(this.player, this.groups.platforms);
+    this.physics.add.collider(this.player, this.groups.bridges);
+
+    this.physics.add.collider(this.groups.enemies, this.level.solids);
+    this.physics.add.collider(this.groups.enemies, this.level.oneways);
+    this.physics.add.collider(this.groups.enemies, this.groups.platforms);
+    this.physics.add.collider(this.groups.enemies, this.groups.bridges);
+    this.physics.add.collider(this.groups.enemies, this.groups.enemies);
+
+    this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
+      this.handleCoin(object as Coin);
+    });
+
+    this.physics.add.overlap(this.player, this.groups.keys, (_p, object) => {
+      this.handleKey(object as ObjectiveKey);
+    });
+
+    this.physics.add.overlap(this.player, this.groups.enemies, (_p, object) => {
+      this.handleEnemy(object as Enemy);
+    });
+
+    this.physics.add.overlap(this.player, this.groups.hazards, () => {
+      this.killPlayer();
+    });
+
+    this.physics.add.overlap(this.player, this.groups.springs, (_p, object) => {
+      this.handleSpring(object as Spring);
+    });
+
+    this.physics.add.overlap(this.player, this.groups.npcs, (_p, object) => {
+      (object as Npc).talk(this.time.now);
+    });
+
+    if (this.level.goal) {
+      this.physics.add.overlap(this.player, this.level.goal, () => {
+        this.handleGoal();
+      });
+    }
+  }
+
+  private bindKeys(): void {
+    this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
+    this.input.keyboard?.on('keydown-P', () => this.pauseGame());
+    this.input.keyboard?.on('keydown-R', () => {
+      if (this.finished || this.tuning?.isOpen) return;
+      gameState.prepareRestart();
+      this.scene.restart({ levelId: this.levelDef.id });
+    });
+    this.input.keyboard?.once('keydown', () => startMusic(this));
+    this.input.keyboard?.on('keydown-M', () => {
+      const muted = toggleMute(this);
+      bus.emit('toast', { text: muted ? 'Sound muted' : 'Sound on' });
+    });
+    this.input.keyboard?.on('keydown-BACKTICK', () => {
+      if (!this.tuning) this.tuning = new TuningPanel(this);
+      this.tuning.toggle();
+      // Freeze the world (and its tweens) while tuning so the player can't die
+      // behind the panel and R can't restart mid-tune (audit P0-05).
+      if (this.tuning.isOpen) {
+        this.physics.world.pause();
+        this.tweens.pauseAll();
+        this.player.body.setVelocity(0, 0);
+      } else {
+        this.physics.world.resume();
+        this.tweens.resumeAll();
+      }
+      input.clearTransient();
+    });
+  }
+
+  /* ------------------------------------------------------- interaction */
+
+  private handleCoin(coin: Coin): void {
+    if (!coin.collect()) return;
+    playSfx(this, 'coin', { volume: 0.5, rate: 0.95 + Math.random() * 0.15 });
+    gameState.addCoin();
+    this.burst(coin.x, coin.y, 0xffd166, 6);
+  }
+
+  private handleKey(key: ObjectiveKey): void {
+    if (!key.collect()) return;
+    if (!gameState.collectKey(key.keyId)) return;
+    playSfx(this, 'key', { volume: 0.65 });
+    const style = KEY_STYLE[key.keyId];
+    const required = this.levelDef.keysRequired ?? 3;
+    this.burst(key.x, key.y, style.burst, 14);
+    this.cameras.main.shake(60, 0.0025);
+    bus.emit('toast', {
+      text: `${style.label} ACQUIRED — ${gameState.keys.length}/${required}`,
+    });
+    this.refreshGoalState(required);
+    this.neuralOnKeyCollected();
+  }
+
+  /** Keep the Doom Engine screen in sync with the mandatory key count. */
+  private refreshGoalState(required: number): void {
+    if (required <= 0) return;
+    this.level.goal?.setUnlocked(gameState.keys.length >= required);
+  }
+
+  /** Goal/terminal contact: gated by mandatory keys when the level requires them. */
+  private handleGoal(): void {
+    const required = this.levelDef.keysRequired ?? 0;
+    if (gameState.keys.length < required) {
+      this.lockedFeedback(required);
+      return;
+    }
+    this.completeLevel();
+  }
+
+  /** Optional LLM flavour for NEURAL's first line; authored lines are the fallback. */
+  private enhanceNeuralDialogue(): void {
+    const required = this.levelDef.keysRequired ?? 0;
+    if (required === 0) return;
+    const npc = this.groups.npcs
+      .getChildren()
+      .find((n) => (n as Npc).npcName === 'NEURAL') as Npc | undefined;
+    if (!npc) return;
+    void getNeuralLine('level_start', {
+      section: 'nexus',
+      keysCollected: [],
+      keysRequired: required,
+    }).then((line) => {
+      if (line && npc.active) {
+        npc.setLines([line, 'Hello, developer. I was waiting for someone to fix my code.']);
+      }
+    });
+  }
+
+  private neuralOnKeyCollected(): void {
+    const required = this.levelDef.keysRequired ?? 0;
+    if (required === 0) return;
+    void getNeuralLine('key_collected', {
+      section: 'nexus',
+      keysCollected: [...gameState.keys],
+      keysRequired: required,
+    }).then((line) => {
+      if (line && !this.finished) bus.emit('toast', { text: line });
+    });
+  }
+
+  private neuralOnTerminalLocked(): void {
+    const required = this.levelDef.keysRequired ?? 0;
+    if (required === 0) return;
+    void getNeuralLine('terminal_locked', {
+      section: 'nexus',
+      keysCollected: [...gameState.keys],
+      keysRequired: required,
+    }).then((line) => {
+      if (line && !this.finished) bus.emit('toast', { text: line });
+    });
+  }
+
+  private lockedFeedback(required: number): void {
+    const now = this.time.now;
+    if (now - this.lastLockedAt < 1600) return;
+    this.lastLockedAt = now;
+    this.cameras.main.shake(90, 0.004);
+    this.level.goal?.setUnlocked(false);
+    bus.emit('toast', {
+      text: `SECURITY LOCKED — ${gameState.keys.length}/${required} KEYS REQUIRED`,
+    });
+    const neural = this.groups.npcs
+      .getChildren()
+      .find((n) => (n as Npc).npcName === 'NEURAL') as Npc | undefined;
+    neural?.setLines([
+      'The terminal needs all three keys. Check your objective counter.',
+      'Look for the signal that does not match the background pattern.',
+    ]);
+    this.neuralOnTerminalLocked();
+  }
+
+  private handleEnemy(enemy: Enemy): void {
+    if (!enemy.alive) return;
+
+    const player = this.player;
+    const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
+
+    if (stomping) {
+      playSfx(this, 'stomp', { volume: 0.55 });
+      enemy.kill();
+      player.bounce();
+      gameState.addScore(enemy.points);
+      this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
+      this.cameras.main.shake(70, 0.0035);
+      return;
+    }
+
+    if (!player.hurt(enemy.x, this.time.now)) return;
+    playSfx(this, 'hurt', { volume: 0.5 });
+    this.burst(player.x, player.y, 0xff6b6b, 5);
+    if (!gameState.loseLife()) this.gameOver();
+  }
+
+  private handleSpring(spring: Spring): void {
+    const player = this.player;
+    // Only launch when not already travelling upward: avoids re-triggering.
+    if (player.body.velocity.y < -50 || !spring.canTrigger()) return;
+    spring.trigger();
+    player.springBounce();
+    this.burst(spring.x, spring.y - 8, 0xff8ba5, 6);
+  }
+
+  /** HUD location label, driven by each level's `sections` data. */
+  private updateSection(): void {
+    const sections = this.levelDef.sections;
+    if (!sections?.length) return;
+    const tileX = this.player.x / GAME.TILE_SIZE;
+    let section = sections[0].label;
+    for (const entry of sections) {
+      if (tileX >= entry.fromX) section = entry.label;
+    }
+    if (section === this.lastSection) return;
+    this.lastSection = section;
+    bus.emit('section:changed', { section });
+  }
+
+  /** Highlight the nearest unrepaired Patch Node so E is discoverable. */
+  private updatePatchPrompt(): void {
+    let nearest: PatchNode | undefined;
+    let best = Number.POSITIVE_INFINITY;
+
+    for (const child of this.groups.patchNodes.getChildren()) {
+      const node = child as PatchNode;
+      if (node.repaired) {
+        node.setNearby(false);
+        continue;
+      }
+      const dx = node.x - this.player.x;
+      const dy = node.y - GAME.TILE_SIZE / 2 - this.player.y;
+      if (Math.abs(dx) > 72 || Math.abs(dy) > 80) {
+        node.setNearby(false);
+        continue;
+      }
+      const distance = dx * dx + dy * dy;
+      if (distance < best) {
+        best = distance;
+        nearest = node;
+      }
+    }
+
+    if (this.nearPatchNode && this.nearPatchNode !== nearest) {
+      this.nearPatchNode.setNearby(false);
+    }
+    this.nearPatchNode = nearest;
+    nearest?.setNearby(true);
+  }
+
+  /** Run the linked Patch Node repair (E / F / touch E). */
+  private tryPatch(): void {
+    const node = this.nearPatchNode;
+    if (!node || node.repaired) return;
+    if (!node.repair()) return;
+
+    let opened = 0;
+    for (const child of this.groups.bridges.getChildren()) {
+      const bridge = child as PatchBridge;
+      if (bridge.linkId !== node.linkId) continue;
+      if (!bridge.repair()) continue;
+      opened += 1;
+      this.burst(bridge.x, bridge.y - 14, 0x22d3ee, 12);
+    }
+
+    playSfx(this, 'terminal', { volume: 0.45, rate: 1.35 });
+    this.cameras.main.flash(110, 34, 211, 238);
+    bus.emit('toast', {
+      text: opened > 0 ? 'PATCH COMPLETE — DATA BRIDGE ONLINE' : 'PATCH COMPLETE',
+    });
+  }
+
+  /* ------------------------------------------------------------- state */
+
+  private killPlayer(): void {
+    if (this.dying || this.finished) return;
+    this.dying = true;
+
+    this.player.kill();
+    const alive = gameState.loseLife();
+    this.cameras.main.shake(140, 0.009);
+
+    this.time.delayedCall(780, () => {
+      if (alive) {
+        gameState.prepareRestart();
+        this.scene.restart({ levelId: this.levelDef.id });
+      } else this.gameOver();
+    });
+  }
+
+  private gameOver(): void {
+    if (this.finished) return;
+    this.time.delayedCall(120, () => this.finishRun('gameover'));
+  }
+
+  private completeLevel(): void {
+    if (this.finished || this.dying) return;
+    this.finished = true;
+
+    this.player.body.setVelocity(0, 0);
+    this.player.body.enable = false;
+    this.level.goal?.setUnlocked(true);
+
+    save.recordBest(this.levelDef.id, {
+      coins: gameState.levelCoins,
+      score: gameState.levelScore,
+    });
+
+    const next = nextLevel(this.levelDef.id);
+    if (next) save.unlock(next.id);
+
+    bus.emit('level:complete', {
+      levelId: this.levelDef.id,
+      coins: gameState.levelCoins,
+      score: gameState.levelScore,
+      lives: gameState.lives,
+    });
+
+    playSfx(this, 'terminal', { volume: 0.65 });
+    this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
+    this.cameras.main.flash(180, 255, 255, 255);
+
+    this.time.delayedCall(550, () => this.finishRun('complete'));
+  }
+
+  private finishRun(outcome: RunResult['outcome']): void {
+    if (this.finished && outcome === 'gameover') return;
+    this.finished = true;
+
+    const result: RunResult = {
+      outcome,
+      levelId: this.levelDef.id,
+      coins: gameState.levelCoins,
+      score: gameState.levelScore,
+      lives: outcome === 'gameover' ? 0 : gameState.lives,
+    };
+
+    this.scene.stop(SCENES.HUD);
+    // Only the final level (nexus-02) rolls the scripted Ending; level 1
+    // hands off to the Result screen so the player can continue the campaign.
+    if (outcome === 'complete' && this.levelDef.finale) {
+      this.scene.start(SCENES.ENDING, result);
+      return;
+    }
+    this.scene.start(SCENES.RESULT, result);
+  }
+
+  private pauseGame(): void {
+    if (this.finished || this.dying) return;
+    // ESC/P while the tuning panel is open just closes the panel.
+    if (this.tuning?.isOpen) {
+      this.tuning.toggle();
+      this.physics.world.resume();
+      this.tweens.resumeAll();
+      input.clearTransient();
+      return;
+    }
+    this.scene.pause();
+    this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
+  }
+
+  /* -------------------------------------------------------- platform ride */
+
+  /**
+   * Carry whoever stands on a moving platform by its per-frame motion.
+   *
+   * We cannot use `platform.body.deltaX()` here: Arcade resets its delta after
+   * the physics step, so by the time the scene's `update` runs it is always 0.
+   * Instead we remember where each platform was last frame and move the rider
+   * by the difference.
+   */
+  private carryRiders(): void {
+    const body = this.player.body;
+    const seen = new Set<MovingPlatform>();
+
+    for (const child of this.groups.platforms.getChildren()) {
+      const platform = child as MovingPlatform;
+      const platformBody = platform.body;
+      if (!platformBody || !platformBody.enable) continue;
+
+      seen.add(platform);
+      const prev = this.platformPrev.get(platform);
+      const dx = prev ? platform.x - prev.x : 0;
+      const dy = prev ? platform.y - prev.y : 0;
+      this.platformPrev.set(platform, { x: platform.x, y: platform.y });
+      if (dx === 0 && dy === 0) continue;
+
+      if (!body.blocked.down) continue;
+      if (Math.abs(body.bottom - platformBody.top) > 8) continue;
+      if (body.right <= platformBody.left || body.left >= platformBody.right) continue;
+
+      this.player.x += dx;
+      this.player.y += dy;
+    }
+
+    for (const platform of this.platformPrev.keys()) {
+      if (!seen.has(platform)) this.platformPrev.delete(platform);
+    }
+  }
+
+  /* ------------------------------------------------------------ effects */
+
+  private burst(x: number, y: number, tint: number, quantity: number): void {
+    const emitter = this.add.particles(x, y, TEX.particle, {
+      speed: { min: 60, max: 190 },
+      angle: { min: 200, max: 340 },
+      lifespan: 420,
+      gravityY: 520,
+      scale: { start: 0.9, end: 0 },
+      alpha: { start: 1, end: 0 },
+      tint,
+      emitting: false,
+    });
+    emitter.setDepth(DEPTH.effects);
+    emitter.explode(quantity);
+    this.time.delayedCall(700, () => emitter.destroy());
+  }
+}

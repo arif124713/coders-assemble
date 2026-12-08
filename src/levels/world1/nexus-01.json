@@ -1,0 +1,233 @@
+{
+  "id": "nexus-01",
+  "world": 1,
+  "name": "Broken Campus Relay",
+  "theme": "nexus",
+  "playerStart": {
+    "x": 2,
+    "y": 13
+  },
+  "legend": {
+    "#": "solid",
+    "=": "oneway",
+    "^": "spike",
+    "S": "spring"
+  },
+  "map": [
+    "................................................................",
+    "................................................................",
+    "................................................................",
+    "................................................................",
+    "................................................................",
+    "................................................................",
+    "................................................................",
+    "................................................................",
+    "#...............................................................",
+    "#...............................................................",
+    "#.......................................====....................",
+    "#...............................................................",
+    "#.................====...............................====.......",
+    "#...............................................................",
+    "#....................................^^.S...................#...",
+    "#############......######......##############...################",
+    "#############......######......##############...################"
+  ],
+  "objects": [
+    {
+      "type": "npc.keeper",
+      "x": 8,
+      "y": 14,
+      "name": "NEURAL",
+      "lines": [
+        "The relay bridge is corrupted. Stand by the red Patch Node and press E.",
+        "A patched bridge becomes solid. You can see its hologram before it is repaired."
+      ]
+    },
+    {
+      "type": "patch.node",
+      "x": 11,
+      "y": 14,
+      "link": "relay-bridge"
+    },
+    {
+      "type": "patch.bridge",
+      "x": 15.5,
+      "y": 15,
+      "width": 6,
+      "link": "relay-bridge"
+    },
+    {
+      "type": "npc.keeper",
+      "x": 20,
+      "y": 14,
+      "name": "NEURAL",
+      "lines": [
+        "Hello, developer. I was waiting for someone to fix my code.",
+        "Doom overwrote Nexus with self-modifying code. Heroes can't punch that — but a coder can find the root cause.",
+        "Collect the 3 security keys. ACCESS is on the ledge above me."
+      ]
+    },
+    {
+      "type": "coin",
+      "x": 4,
+      "y": 14
+    },
+    {
+      "type": "coin",
+      "x": 5,
+      "y": 14
+    },
+    {
+      "type": "coin",
+      "x": 6,
+      "y": 14
+    },
+    {
+      "type": "coin",
+      "x": 7,
+      "y": 14
+    },
+    {
+      "type": "coin",
+      "x": 13,
+      "y": 12
+    },
+    {
+      "type": "coin",
+      "x": 14,
+      "y": 11
+    },
+    {
+      "type": "coin",
+      "x": 15,
+      "y": 12
+    },
+    {
+      "type": "key.access",
+      "x": 19,
+      "y": 11
+    },
+    {
+      "type": "npc.keeper",
+      "x": 24,
+      "y": 14,
+      "name": "NEURAL",
+      "lines": [
+        "Floating Data Block ahead. Ride it across — the pit is too wide to jump.",
+        "Turbo Boost spring launches you to the OVERRIDE key ledge."
+      ]
+    },
+    {
+      "type": "platform.moving",
+      "x": 25,
+      "y": 13,
+      "dx": 5,
+      "dy": 0,
+      "speed": 70
+    },
+    {
+      "type": "coin",
+      "x": 26,
+      "y": 11
+    },
+    {
+      "type": "coin",
+      "x": 27,
+      "y": 10
+    },
+    {
+      "type": "coin",
+      "x": 28,
+      "y": 10
+    },
+    {
+      "type": "coin",
+      "x": 29,
+      "y": 11
+    },
+    {
+      "type": "enemy.walker",
+      "x": 33,
+      "y": 14
+    },
+    {
+      "type": "coin",
+      "x": 34,
+      "y": 14
+    },
+    {
+      "type": "coin",
+      "x": 35,
+      "y": 14
+    },
+    {
+      "type": "coin",
+      "x": 36,
+      "y": 14
+    },
+    {
+      "type": "key.override",
+      "x": 41,
+      "y": 9
+    },
+    {
+      "type": "coin",
+      "x": 40,
+      "y": 9
+    },
+    {
+      "type": "coin",
+      "x": 42,
+      "y": 9
+    },
+    {
+      "type": "enemy.walker",
+      "x": 50,
+      "y": 14
+    },
+    {
+      "type": "coin",
+      "x": 49,
+      "y": 14
+    },
+    {
+      "type": "coin",
+      "x": 51,
+      "y": 14
+    },
+    {
+      "type": "key.root",
+      "x": 54,
+      "y": 11
+    },
+    {
+      "type": "npc.keeper",
+      "x": 58,
+      "y": 14,
+      "name": "NEURAL",
+      "lines": [
+        "The campus relay is ahead. It rejects anyone missing a key.",
+        "ROOT is on the ledge behind you. Then we restore the link to the network."
+      ]
+    },
+    {
+      "type": "coin",
+      "x": 61,
+      "y": 14
+    },
+    {
+      "type": "goal",
+      "x": 62,
+      "y": 14,
+      "style": "terminal",
+      "label": "CAMPUS RELAY"
+    }
+  ],
+  "sections": [
+    { "fromX": 0, "label": "STARK LAB" },
+    { "fromX": 24, "label": "BROKEN RELAY" },
+    { "fromX": 48, "label": "RELAY CORE" }
+  ],
+  "hint": "A/D move · Space jump · E patch · Collect 3 KEYS · Restore the relay",
+  "keysRequired": 3
+}

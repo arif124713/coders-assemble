@@ -1,0 +1,189 @@
+{
+  "id": "nexus-02",
+  "world": 1,
+  "name": "The Shifting Network",
+  "theme": "network",
+  "playerStart": {
+    "x": 2,
+    "y": 17
+  },
+  "legend": {
+    "#": "solid",
+    "=": "oneway",
+    "^": "spike",
+    "S": "spring"
+  },
+  "map": [
+    "................................................................",
+    "................................................................",
+    "................................................................",
+    "................................................................",
+    "................................................................",
+    "................................................................",
+    "................................................................",
+    "................................................................",
+    "..............................................=======......#####",
+    "................................................................",
+    "...........................................======...............",
+    "................................................................",
+    "................................................................",
+    "......................................=======...................",
+    "................................................................",
+    "................................................................",
+    "................................................................",
+    "...................................S.....^^.....................",
+    "###########...########........#################......###########",
+    "###########...########........#################......###########"
+  ],
+  "objects": [
+    {
+      "type": "npc.keeper",
+      "x": 4,
+      "y": 17,
+      "name": "NEURAL",
+      "lines": [
+        "Level 2: the Shifting Network. Doom's core is rewriting every packet in flight.",
+        "Patch Nodes repair broken data bridges. Stand close and press E.",
+        "The first bridge is ahead. Find the red node on the left platform."
+      ]
+    },
+    {
+      "type": "coin",
+      "x": 6,
+      "y": 17
+    },
+    {
+      "type": "coin",
+      "x": 8,
+      "y": 17
+    },
+    {
+      "type": "coin",
+      "x": 9,
+      "y": 16
+    },
+    {
+      "type": "npc.keeper",
+      "x": 16,
+      "y": 17,
+      "name": "NEURAL",
+      "lines": [
+        "Patch the relay bridge. The hologram shows where it will appear.",
+        "After that, the Turbo Boost spring on the far platform reaches the packet stream."
+      ]
+    },
+    {
+      "type": "patch.node",
+      "x": 19,
+      "y": 17,
+      "link": "relay-bridge"
+    },
+    {
+      "type": "patch.bridge",
+      "x": 25.5,
+      "y": 18,
+      "width": 8,
+      "link": "relay-bridge"
+    },
+    {
+      "type": "coin",
+      "x": 23,
+      "y": 16
+    },
+    {
+      "type": "coin",
+      "x": 27,
+      "y": 15
+    },
+    {
+      "type": "coin",
+      "x": 31,
+      "y": 16
+    },
+    {
+      "type": "enemy.walker",
+      "x": 33,
+      "y": 17
+    },
+    {
+      "type": "coin",
+      "x": 37,
+      "y": 16
+    },
+    {
+      "type": "coin",
+      "x": 39,
+      "y": 12
+    },
+    {
+      "type": "coin",
+      "x": 41,
+      "y": 12
+    },
+    {
+      "type": "coin",
+      "x": 43,
+      "y": 9
+    },
+    {
+      "type": "enemy.walker",
+      "x": 46,
+      "y": 9
+    },
+    {
+      "type": "coin",
+      "x": 47,
+      "y": 7
+    },
+    {
+      "type": "platform.moving",
+      "x": 49.5,
+      "y": 17,
+      "dx": 3,
+      "dy": 0,
+      "speed": 85
+    },
+    {
+      "type": "npc.keeper",
+      "x": 48,
+      "y": 7,
+      "name": "NEURAL",
+      "lines": [
+        "The core bridge is broken too. Patch the last node and reach the Doom Core.",
+        "Do not miss. The bridge is the only path to the core terminal."
+      ]
+    },
+    {
+      "type": "patch.node",
+      "x": 51,
+      "y": 7,
+      "link": "core-bridge"
+    },
+    {
+      "type": "patch.bridge",
+      "x": 55.5,
+      "y": 8,
+      "width": 6,
+      "link": "core-bridge"
+    },
+    {
+      "type": "coin",
+      "x": 55,
+      "y": 6
+    },
+    {
+      "type": "goal",
+      "x": 61,
+      "y": 7,
+      "style": "terminal",
+      "label": "DOOM CORE"
+    }
+  ],
+  "sections": [
+    { "fromX": 0, "label": "ACCESS SHAFT" },
+    { "fromX": 22, "label": "PACKET STREAM" },
+    { "fromX": 46, "label": "DOOM CORE" }
+  ],
+  "hint": "A/D move · Space jump · E patch · Cross the broken network",
+  "finale": true
+}

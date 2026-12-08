@@ -1,0 +1,155 @@
+import Phaser from 'phaser';
+import { DEPTH, GAME, SCENES } from '@/config/game';
+import { createBackground } from '@/core/background';
+import { playSfx } from '@/core/sfx';
+import { resolveTheme } from '@/config/theme';
+import type { RunResult } from '@/types';
+
+interface EndingLine {
+  text: string;
+  color: string;
+  size: number;
+  delay?: number;
+}
+
+interface EndingStage {
+  lines: EndingLine[];
+  duration: number;
+}
+
+const STAGES: EndingStage[] = [
+  {
+    duration: 4200,
+    lines: [
+      { text: 'MASTER COMMIT: READY', color: '#ff8a8a', size: 30 },
+      { text: 'ALL UNIVERSES WILL BE OVERWRITTEN', color: '#ff8a8a', size: 18, delay: 500 },
+      { text: 'CONFIRMATION REQUIRED...', color: '#ffd166', size: 18, delay: 1100 },
+      { text: 'DOOM: "You think you can defeat me with a few lines of code?"', color: '#a3e635', size: 19, delay: 1900 },
+      { text: 'DOOM: "One reality. One ruler. One perfect design."', color: '#a3e635', size: 19, delay: 2600 },
+    ],
+  },
+  {
+    duration: 4600,
+    lines: [
+      { text: 'PLAYER: "Maybe not. But I know how to find a bug."', color: '#7ef2d0', size: 20 },
+      { text: 'TONY: "Kid, whatever you do — do not let him commit."', color: '#eaf3ff', size: 19, delay: 900 },
+      { text: '> git revert --multiverse', color: '#22d3ee', size: 34, delay: 2100 },
+    ],
+  },
+  {
+    duration: 3400,
+    lines: [
+      { text: 'DOOM ENGINE: OFFLINE', color: '#22d3ee', size: 30 },
+      { text: 'REALITY INTEGRITY: RESTORED', color: '#7ef2d0', size: 20, delay: 700 },
+      { text: 'NEXUS SYSTEM: STABLE', color: '#7ef2d0', size: 20, delay: 1300 },
+    ],
+  },
+  {
+    duration: 4000,
+    lines: [
+      { text: 'TONY: "Coders..."', color: '#eaf3ff', size: 24 },
+      { text: 'TEAM: "ASSEMBLE!"', color: '#ffd166', size: 52, delay: 900 },
+      { text: 'DECODIFY — CODERS ASSEMBLE', color: '#ffffff', size: 22, delay: 2000 },
+      { text: 'ONE TEAM. ONE MISSION. ONE FINAL COMMIT.', color: '#9fb4cc', size: 15, delay: 2600 },
+    ],
+  },
+  {
+    duration: 5800,
+    lines: [
+      { text: 'NEURAL: "Master Commit interrupted at 97%. Reality restoration successful."', color: '#7ef2d0', size: 18 },
+      { text: 'NEURAL: "Wait... I am detecting another signal."', color: '#ffd166', size: 19, delay: 1500 },
+      { text: 'TONY: "From where?"', color: '#eaf3ff', size: 18, delay: 2600 },
+      { text: 'NEURAL: "I do not know. It is not coming from our universe."', color: '#ffd166', size: 19, delay: 3600 },
+      { text: 'UNKNOWN UNIVERSE DETECTED — SIGNAL: ACTIVE', color: '#ff8a8a', size: 17, delay: 4700 },
+    ],
+  },
+  {
+    duration: 4200,
+    lines: [
+      { text: 'DECODIFY WILL RETURN', color: '#ffffff', size: 44 },
+      { text: 'ENTER / CLICK — continue', color: '#9fb4cc', size: 14, delay: 800 },
+    ],
+  },
+];
+
+/**
+ * Scripted final sequence for Coders Assemble levels: Doom hologram ->
+ * `git revert --multiverse` -> CODERS ASSEMBLE card -> 97% cliffhanger.
+ * Auto-advances, skippable stage-by-stage (Enter/Space/click), then hands
+ * the RunResult to the Result screen exactly once.
+ */
+export class EndingScene extends Phaser.Scene {
+  private result!: RunResult;
+  private stageIndex = 0;
+  private finished = false;
+  private stageTexts: Phaser.GameObjects.Text[] = [];
+  private timer?: Phaser.Time.TimerEvent;
+
+  constructor() {
+    super(SCENES.ENDING);
+  }
+
+  create(result: RunResult): void {
+    this.result = result;
+    this.stageIndex = 0;
+    this.finished = false;
+
+    createBackground(this, resolveTheme('nexus'), GAME.WIDTH);
+    this.add
+      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x05080d, 0.9)
+      .setOrigin(0)
+      .setDepth(DEPTH.background);
+
+    this.showStage(0);
+
+    this.input.keyboard?.on('keydown-ENTER', () => this.next());
+    this.input.keyboard?.on('keydown-SPACE', () => this.next());
+    this.input.on('pointerdown', () => this.next());
+  }
+
+  private showStage(index: number): void {
+    this.timer?.remove(false);
+    this.stageTexts.forEach((t) => t.destroy());
+    this.stageTexts = [];
+
+    const stage = STAGES[index];
+    if (!stage) {
+      this.finish();
+      return;
+    }
+    if (index === 2) playSfx(this, 'victory', { volume: 0.6 });
+
+    const totalHeight = stage.lines.length * 44;
+    const startY = GAME.HEIGHT / 2 - totalHeight / 2;
+    stage.lines.forEach((line, i) => {
+      const text = this.add
+        .text(GAME.WIDTH / 2, startY + i * 44, line.text, {
+          fontFamily: line.size >= 26 ? GAME.FONT : GAME.MONO,
+          fontSize: `${line.size}px`,
+          color: line.color,
+          align: 'center',
+          fontStyle: line.size >= 26 ? 'bold' : 'normal',
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay)
+        .setAlpha(0);
+      this.tweens.add({ targets: text, alpha: 1, duration: 240, delay: line.delay ?? 0 });
+      this.stageTexts.push(text);
+    });
+
+    this.timer = this.time.delayedCall(stage.duration, () => this.next());
+  }
+
+  private next(): void {
+    if (this.finished) return;
+    this.showStage(this.stageIndex + 1);
+    this.stageIndex += 1;
+  }
+
+  private finish(): void {
+    if (this.finished) return;
+    this.finished = true;
+    this.timer?.remove(false);
+    this.scene.start(SCENES.RESULT, this.result);
+  }
+}
