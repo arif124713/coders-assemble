@@ -84,11 +84,28 @@ export class PatchNode extends Phaser.Physics.Arcade.Image {
     }
   }
 
+  /** When true (timed bridge expired), a repaired sequence node shows its prompt again. */
+  promptOverride = false;
+
   /** Show the prompt only when the player is close enough to interact. */
   setNearby(near: boolean): void {
-    const visible = near && !this.repaired;
+    const visible = near && (!this.repaired || this.promptOverride);
     this.prompt.setAlpha(visible ? 1 : 0);
     this.glow.setAlpha(visible ? 1 : 0);
+  }
+
+  /** Visual state for Sequence Lock nodes (correct = cyan, wrong = red). */
+  setSequenceState(state: 'correct' | 'wrong'): void {
+    this.setTint(state === 'wrong' ? 0xff8a8a : 0xffffff);
+    if (state === 'correct') this.clearTint();
+  }
+
+  /** Undo a repair (Sequence Lock wrong-order reset). */
+  resetPatch(): void {
+    this.repaired = false;
+    this.setTexture(TEX.patchNodeOff);
+    this.clearTint();
+    this.prompt.setAlpha(0);
   }
 
   /** Apply the patch. Returns false when already repaired. */

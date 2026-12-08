@@ -506,3 +506,78 @@ test('CODE SHIFT toggles debug platforms and hazards together', async ({ page })
   expect(await state()).toEqual({ debug: false, platformOn: false, hazardOn: true });
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('sequence lock resets on wrong order and timed bridge expires/reactivates', async ({ page }) => {
+  const errors = collectErrors(page);
+  await bootToTitle(page);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('u');
+  await page.waitForTimeout(500);
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(200);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(
+    () => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      return game.scene.isActive('Game') && game.scene.getScene('Game')?.levelDef?.id === 'nexus-02';
+    },
+    null,
+    { timeout: 10000 },
+  );
+
+  const patch = async (link: string) => {
+    await page.evaluate((linkId) => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      const scene = game.scene.getScene('Game');
+      const node = scene.groups.patchNodes.getChildren().find((n: any) => n.linkId === linkId);
+      scene.player.body.reset(node.x, node.y - 22);
+    }, link);
+    await page.waitForTimeout(400);
+    await page.keyboard.press('e');
+    await page.waitForTimeout(600);
+  };
+  const seqState = () =>
+    page.evaluate(() => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      const scene = game.scene.getScene('Game');
+      const timed = scene.groups.timedBridges.getChildren()[0];
+      return {
+        progress: scene.sequenceLock.progress as number,
+        completed: scene.sequenceLock.completed as boolean,
+        timedOnline: timed.online as boolean,
+      };
+    });
+
+  // Wrong order first (B before A): chain resets, node visually resets.
+  await patch('seq-b');
+  expect((await seqState()).progress).toBe(0);
+  const bRepaired = await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const scene = game.scene.getScene('Game');
+    return scene.groups.patchNodes.getChildren().find((n: any) => n.linkId === 'seq-b').repaired as boolean;
+  });
+  expect(bRepaired).toBe(false);
+
+  await patch('seq-a');
+  await patch('seq-b');
+  expect((await seqState()).progress).toBe(2);
+  await patch('seq-c');
+  expect(await seqState()).toMatchObject({ completed: true, timedOnline: true });
+
+  // Force the countdown past expiry with the player clear of the bridge.
+  await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const scene = game.scene.getScene('Game');
+    const timed = scene.groups.timedBridges.getChildren()[0];
+    timed.timer.expiresAt = scene.time.now - 1;
+    scene.player.body.reset(200, 200);
+  });
+  await page.waitForTimeout(900);
+  expect((await seqState()).timedOnline).toBe(false);
+
+  // Pressing a completed sequence node reactivates the timed bridge.
+  await patch('seq-c');
+  expect((await seqState()).timedOnline).toBe(true);
+  expect(errors, errors.join('\n')).toEqual([]);
+});

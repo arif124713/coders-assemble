@@ -156,8 +156,51 @@
       "name": "NEURAL",
       "lines": [
         "The core bridge is broken too. Patch the last node and reach the ROOT-0 Core.",
+        "ROOT-0's defenses answer to an ordered patch sequence A-B-C on this route. Wrong order resets it. Completion opens a temporal bridge above the core span.",
         "Do not miss. The bridge is the only path to the core terminal."
       ]
+    },
+    {
+      "type": "patch.node",
+      "x": 39,
+      "y": 12,
+      "link": "seq-a"
+    },
+    {
+      "type": "patch.node",
+      "x": 44,
+      "y": 9,
+      "link": "seq-b"
+    },
+    {
+      "type": "patch.node",
+      "x": 49,
+      "y": 7,
+      "link": "seq-c"
+    },
+    {
+      "type": "bridge.timed",
+      "x": 55.5,
+      "y": 6,
+      "width": 6,
+      "link": "seq-bridge",
+      "durationMs": 8000
+    },
+    {
+      "type": "platform.debug",
+      "x": 55.5,
+      "y": 10,
+      "width": 4
+    },
+    {
+      "type": "coin",
+      "x": 54,
+      "y": 5
+    },
+    {
+      "type": "coin",
+      "x": 57,
+      "y": 5
     },
     {
       "type": "patch.node",
@@ -190,6 +233,7 @@
     { "fromX": 22, "label": "PACKET STREAM" },
     { "fromX": 46, "label": "ROOT-0 CORE" }
   ],
-  "hint": "A/D move · Space jump · E patch · Cross the broken network",
+  "hint": "A/D move · Space jump · E patch · Q shift · Cross the broken network",
+  "sequence": ["seq-a", "seq-b", "seq-c"],
   "finale": true
 }

@@ -9,6 +9,7 @@ import { Npc } from '@/entities/Npc';
 import { ObjectiveKey } from '@/entities/ObjectiveKey';
 import { PatchBridge } from '@/entities/PatchBridge';
 import { PatchNode } from '@/entities/PatchNode';
+import { TimedBridge } from '@/entities/TimedBridge';
 import { Walker } from '@/entities/enemies/Walker';
 
 /**
@@ -72,6 +73,15 @@ registerEntity('platform.debug', (scene, spec) => {
   return new DebugPlatform(scene, spec.x, spec.y, Math.max(1, Number(spec.width ?? 3)));
 });
 registerEntity('hazard.debug', (scene, spec) => new DebugHazard(scene, spec.x, spec.y));
+
+// Temporary bridge: online for durationMs after its Sequence Lock completes.
+registerEntity('bridge.timed', (scene, spec) => {
+  return new TimedBridge(scene, spec.x, spec.y, {
+    linkId: String(spec.link ?? 'timed'),
+    width: Math.max(1, Number(spec.width ?? 4)),
+    durationMs: Number(spec.durationMs ?? 8000),
+  });
+});
 
 registerEntity('npc.keeper', (scene, spec) => {
   return new Npc(scene, spec.x, spec.y, {

@@ -5,6 +5,7 @@
  * Keep in sync with registrations in `src/content/index.ts`.
  */
 export const ENTITY_TYPES: readonly string[] = [
+  'bridge.timed',
   'checkpoint',
   'coin',
   'enemy.walker',

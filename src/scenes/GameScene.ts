@@ -9,6 +9,7 @@ import { TEX } from '@/core/textures';
 import { getNeuralLine } from '@/ai/neural';
 import { createPlayer } from '@/content/player';
 import { CodeShiftController } from '@/systems/CodeShift';
+import { SequenceLock } from '@/systems/SequenceLock';
 import type { Checkpoint } from '@/entities/Checkpoint';
 import type { DebugHazard } from '@/entities/DebugHazard';
 import type { DebugPlatform } from '@/entities/DebugPlatform';
@@ -19,6 +20,7 @@ import type { Npc } from '@/entities/Npc';
 import { KEY_STYLE, type ObjectiveKey } from '@/entities/ObjectiveKey';
 import type { PatchBridge } from '@/entities/PatchBridge';
 import type { PatchNode } from '@/entities/PatchNode';
+import type { TimedBridge } from '@/entities/TimedBridge';
 import type { Player } from '@/entities/Player';
 import type { Spring } from '@/entities/Spring';
 import { getLevel, nextLevel } from '@/levels/worlds';
@@ -42,6 +44,7 @@ export interface WorldGroups {
   checkpoints: Phaser.Physics.Arcade.StaticGroup;
   debugPlatforms: Phaser.Physics.Arcade.StaticGroup;
   debugHazards: Phaser.Physics.Arcade.StaticGroup;
+  timedBridges: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
@@ -80,6 +83,8 @@ export class GameScene extends Phaser.Scene {
   /** ROOT-0 boss in nexus-03 (Phase 3); structural type avoids a cycle here. */
   boss?: { onCodeShiftUsed(usageCount: number): void };
   /** Debug Protocol run stats (Results screen + NEURAL context). */
+  /** Sequence Lock for this level, when its JSON declares one. */
+  sequenceLock: SequenceLock | null = null;
   deathsThisLevel = 0;
   patchesRepaired = 0;
   secretsFound = 0;
@@ -108,6 +113,7 @@ export class GameScene extends Phaser.Scene {
     this.surgePlayed = false;
     this.runToken += 1;
     this.codeShift.reset();
+    this.sequenceLock = def.sequence?.length ? new SequenceLock(def.sequence) : null;
     this.deathsThisLevel = 0;
     this.patchesRepaired = 0;
     this.secretsFound = 0;
@@ -134,6 +140,7 @@ export class GameScene extends Phaser.Scene {
       checkpoints: this.physics.add.staticGroup(),
       debugPlatforms: this.physics.add.staticGroup(),
       debugHazards: this.physics.add.staticGroup(),
+      timedBridges: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(
@@ -219,6 +226,7 @@ export class GameScene extends Phaser.Scene {
     this.updatePatchPrompt();
     if (input.consumeInteract()) this.tryPatch();
     if (input.consumeCodeShift()) this.toggleCodeShift();
+    this.tickTimedBridges();
     this.levelTimeMs += delta;
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer();
@@ -240,6 +248,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.groups.platforms);
     this.physics.add.collider(this.player, this.groups.bridges);
     this.physics.add.collider(this.player, this.groups.debugPlatforms);
+    this.physics.add.collider(this.player, this.groups.timedBridges);
 
     this.physics.add.collider(this.groups.enemies, this.level.solids);
     this.physics.add.collider(this.groups.enemies, this.level.oneways);
@@ -598,9 +607,17 @@ export class GameScene extends Phaser.Scene {
     let nearest: PatchNode | undefined;
     let best = Number.POSITIVE_INFINITY;
 
+    // Repaired sequence nodes remain prompt targets while their timed
+    // bridge is offline, so E can reactivate it (nearby unrepaired nodes
+    // still win by distance).
+    const timedOffline =
+      this.sequenceLock?.completed &&
+      (this.groups.timedBridges.getChildren() as TimedBridge[]).some((b) => !b.online);
+
     for (const child of this.groups.patchNodes.getChildren()) {
       const node = child as PatchNode;
-      if (node.repaired) {
+      node.promptOverride = Boolean(timedOffline && this.levelDef.sequence?.includes(node.linkId));
+      if (node.repaired && !node.promptOverride) {
         node.setNearby(false);
         continue;
       }
@@ -624,10 +641,94 @@ export class GameScene extends Phaser.Scene {
     nearest?.setNearby(true);
   }
 
+  /** Advance every online Timed Bridge (occupancy extends expiry). */
+  private tickTimedBridges(): void {
+    for (const child of this.groups.timedBridges.getChildren()) {
+      const bridge = child as TimedBridge;
+      if (!bridge.online) continue;
+      const pb = this.player.body;
+      const bb = bridge.body;
+      const occupied =
+        pb.x < bb.x + bb.width && pb.x + pb.width > bb.x && pb.y < bb.y + bb.height && pb.y + pb.height > bb.y;
+      bridge.tick(this.time.now, occupied);
+      if (!bridge.online) bus.emit('toast', { text: 'TEMPORAL BRIDGE EXPIRED' });
+    }
+  }
+
+  /** Reactivate expired timed bridges (sequence already completed). */
+  private reactivateTimedBridges(): void {
+    if (!this.sequenceLock?.completed) return;
+    let opened = 0;
+    for (const child of this.groups.timedBridges.getChildren()) {
+      if ((child as TimedBridge).activate()) opened += 1;
+    }
+    if (opened > 0) {
+      playSfx(this, 'patch', { volume: 0.5 });
+      bus.emit('toast', { text: 'TEMPORAL BRIDGE REACTIVATED' });
+    }
+  }
+
+  /** Sequence Lock patch: correct advances, wrong resets the chain. */
+  private trySequencePatch(node: PatchNode): void {
+    const lock = this.sequenceLock;
+    if (!lock) return;
+    if (node.repaired) {
+      this.reactivateTimedBridges();
+      return;
+    }
+    if (!node.repair()) return;
+    this.player.playPatch(this.time.now);
+    const result = lock.activate(node.linkId);
+
+    if (result === 'reset') {
+      node.setSequenceState('wrong');
+      playSfx(this, 'terminal', { volume: 0.4, rate: 0.6 });
+      bus.emit('toast', { text: 'SEQUENCE RESET — WRONG ORDER' });
+      this.time.delayedCall(380, () => {
+        for (const child of this.groups.patchNodes.getChildren()) {
+          const n = child as PatchNode;
+          if (this.levelDef.sequence?.includes(n.linkId)) n.resetPatch();
+        }
+      });
+      return;
+    }
+    if (result === 'ignored') return;
+
+    this.patchesRepaired += 1;
+    node.setSequenceState('correct');
+    playSfx(this, 'patch', { volume: 0.5 });
+    this.burst(node.x, node.y - 20, 0x7ef2d0, 10);
+
+    if (result === 'complete') {
+      let opened = 0;
+      for (const child of this.groups.timedBridges.getChildren()) {
+        if ((child as TimedBridge).activate()) opened += 1;
+      }
+      bus.emit('toast', {
+        text: opened > 0 ? 'SEQUENCE COMPLETE — TEMPORAL BRIDGE ONLINE' : 'SEQUENCE COMPLETE',
+      });
+      const neural = this.groups.npcs
+        .getChildren()
+        .find((n) => (n as Npc).npcName === 'NEURAL') as Npc | undefined;
+      neural?.say('Sequence accepted. Temporal bridge is live — move quickly.');
+    } else {
+      const next = lock.expected?.replace('seq-', '').toUpperCase() ?? '?';
+      bus.emit('toast', { text: `SEQUENCE ${lock.progress}/${lock.length} — NEXT: ${next}` });
+    }
+  }
+
   /** Run the linked Patch Node repair (E / F / touch E). */
   private tryPatch(): void {
     const node = this.nearPatchNode;
-    if (!node || node.repaired) return;
+    if (!node) return;
+    if (this.sequenceLock && this.levelDef.sequence?.includes(node.linkId)) {
+      this.trySequencePatch(node);
+      return;
+    }
+    if (node.repaired) {
+      this.reactivateTimedBridges();
+      return;
+    }
     if (!node.repair()) return;
     this.patchesRepaired += 1;
     this.player.playPatch(this.time.now);
