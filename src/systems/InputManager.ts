@@ -11,6 +11,7 @@ const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
 const DOWN_KEYS = ['ArrowDown', 'KeyS'];
 const JUMP_KEYS = ['Space', 'KeyZ', 'KeyW', 'ArrowUp'];
 const INTERACT_KEYS = ['KeyE', 'KeyF'];
+const SHIFT_KEYS = ['KeyQ'];
 
 const CAPTURED = new Set([
   ...LEFT_KEYS,
@@ -18,13 +19,15 @@ const CAPTURED = new Set([
   ...DOWN_KEYS,
   ...JUMP_KEYS,
   ...INTERACT_KEYS,
+  ...SHIFT_KEYS,
 ]);
 
 class InputManager {
   private held = new Set<string>();
   private jumpQueued = false;
   private interactQueued = false;
-  private touch = { left: false, right: false, jump: false, interact: false };
+  private shiftQueued = false;
+  private touch = { left: false, right: false, jump: false, interact: false, shift: false };
 
   constructor() {
     if (typeof window === 'undefined') return;
@@ -44,6 +47,7 @@ class InputManager {
       this.held.add(event.code);
       if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
       if (INTERACT_KEYS.includes(event.code)) this.interactQueued = true;
+      if (SHIFT_KEYS.includes(event.code)) this.shiftQueued = true;
     }
   };
 
@@ -56,7 +60,7 @@ class InputManager {
 
   private onBlur = (): void => {
     this.held.clear();
-    this.touch.left = this.touch.right = this.touch.jump = this.touch.interact = false;
+    this.touch.left = this.touch.right = this.touch.jump = this.touch.interact = this.touch.shift = false;
   };
 
   get left(): boolean {
@@ -93,17 +97,26 @@ class InputManager {
     return true;
   }
 
+  /** Returns true exactly once per CODE SHIFT press (Q or touch button). */
+  consumeCodeShift(): boolean {
+    if (!this.shiftQueued) return false;
+    this.shiftQueued = false;
+    return true;
+  }
+
   /** Called by on-screen touch buttons. */
-  setTouch(action: 'left' | 'right' | 'jump' | 'interact', down: boolean): void {
+  setTouch(action: 'left' | 'right' | 'jump' | 'interact' | 'shift', down: boolean): void {
     this.touch[action] = down;
     if (action === 'jump' && down) this.jumpQueued = true;
     if (action === 'interact' && down) this.interactQueued = true;
+    if (action === 'shift' && down) this.shiftQueued = true;
   }
 
   /** Drop transient state between levels so a held key does not leak. */
   clearTransient(): void {
     this.jumpQueued = false;
     this.interactQueued = false;
+    this.shiftQueued = false;
   }
 
   destroy(): void {

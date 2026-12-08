@@ -40,8 +40,9 @@
       "name": "NEURAL",
       "lines": [
         "Hello, developer. I was waiting for someone to fix my code.",
-        "Doom overwrote Nexus with self-modifying code. Heroes can't punch that — but a coder can find the root cause.",
-        "The relay bridge ahead is corrupted. Stand by the red Patch Node and press E."
+        "ROOT-0 overwrote Nexus with self-modifying code. Heroes can't punch that — but a coder can find the root cause.",
+        "The relay bridge ahead is corrupted. Stand by the red Patch Node and press E.",
+        "One more tool: press Q to CODE SHIFT. Hidden platforms appear in Debug Mode — and corrupted hazards go offline. Shift back in open air."
       ]
     },
     {
@@ -56,6 +57,32 @@
       "y": 15,
       "width": 6,
       "link": "relay-bridge"
+    },
+    {
+      "type": "platform.debug",
+      "x": 18.5,
+      "y": 13,
+      "width": 3
+    },
+    {
+      "type": "coin",
+      "x": 18,
+      "y": 12
+    },
+    {
+      "type": "coin",
+      "x": 19,
+      "y": 12
+    },
+    {
+      "type": "coin",
+      "x": 20,
+      "y": 12
+    },
+    {
+      "type": "hazard.debug",
+      "x": 36,
+      "y": 14
     },
     {
       "type": "npc.keeper",
@@ -225,7 +252,7 @@
     }
   ],
   "sections": [
-    { "fromX": 0, "label": "STARK LAB" },
+    { "fromX": 0, "label": "ACCESS LAB" },
     { "fromX": 24, "label": "BROKEN RELAY" },
     { "fromX": 48, "label": "RELAY CORE" }
   ],

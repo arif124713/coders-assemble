@@ -7,7 +7,7 @@ import type { GameScene } from '@/scenes/GameScene';
 export interface GoalOptions {
   /** `flag` is the starter exit; `terminal` is a Nexus objective terminal. */
   style?: 'flag' | 'terminal';
-  /** World label above a terminal (default `DOOM ENGINE`). */
+  /** World label above a terminal (default `ROOT-0 CORE`). */
   label?: string;
 }
 
@@ -15,7 +15,7 @@ export interface GoalOptions {
  * The exit. Its origin is at the bottom so it always stands on the floor of
  * the tile it was placed in.
  *
- * The Doom Engine variant also shows a red/green screen and a world label so
+ * The ROOT-0 Engine variant also shows a red/green screen and a world label so
  * the final objective reads as a terminal, not a generic flagpole.
  */
 export class Goal extends Phaser.Physics.Arcade.Image {
@@ -36,7 +36,7 @@ export class Goal extends Phaser.Physics.Arcade.Image {
 
     if (terminal) {
       this.label = scene.add
-        .text(this.x, this.y - 88, options.label ?? 'DOOM ENGINE', {
+        .text(this.x, this.y - 88, options.label ?? 'ROOT-0 CORE', {
           fontFamily: GAME.MONO,
           fontSize: '11px',
           color: '#ff8a8a',
@@ -63,7 +63,7 @@ export class Goal extends Phaser.Physics.Arcade.Image {
     }
   }
 
-  /** Swap the Doom Engine screen between locked (red) and restored (cyan). */
+  /** Swap the ROOT-0 Engine screen between locked (red) and restored (cyan). */
   setUnlocked(unlocked: boolean): void {
     if (!this.terminal) return;
     this.setTexture(unlocked ? TEX.terminalUnlocked : TEX.terminalLocked);

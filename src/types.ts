@@ -53,6 +53,10 @@ export interface LevelDef {
   sections?: Array<{ fromX: number; label: string }>;
   /** This is the final level: completion plays the Ending sequence. */
   finale?: boolean;
+  /** ROOT-0 boss level (nexus-03): spawn boss, gate the goal on defeat. */
+  boss?: boolean;
+  /** Ordered Patch Node link ids forming a Sequence Lock (nexus-02+). */
+  sequence?: string[];
 }
 
 /** The three security keys of Decodify: Coders Assemble (see ObjectiveKey entity). */
@@ -92,6 +96,9 @@ export interface GameEvents {
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };
   'corruption:surge': { levelId: string };
+  'codeshift:changed': { debug: boolean };
+  'neural:status': { online: boolean };
+  'boss:phase': { phase: number };
   'tuning:changed': { key: string; value: number };
 }
 
@@ -102,4 +109,11 @@ export interface RunResult {
   coins: number;
   score: number;
   lives: number;
+  /** Debug Protocol stats (optional: older paths may omit them). */
+  timeMs?: number;
+  deaths?: number;
+  keysCollected?: number;
+  patchesRepaired?: number;
+  secrets?: number;
+  rank?: 'S' | 'A' | 'B' | 'C';
 }

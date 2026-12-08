@@ -25,22 +25,22 @@ const STAGES: EndingStage[] = [
       { text: 'MASTER COMMIT: READY', color: '#ff8a8a', size: 30 },
       { text: 'ALL UNIVERSES WILL BE OVERWRITTEN', color: '#ff8a8a', size: 18, delay: 500 },
       { text: 'CONFIRMATION REQUIRED...', color: '#ffd166', size: 18, delay: 1100 },
-      { text: 'DOOM: "You think you can defeat me with a few lines of code?"', color: '#a3e635', size: 19, delay: 1900 },
-      { text: 'DOOM: "I am the architect of a perfect reality. You are a bug in it."', color: '#a3e635', size: 19, delay: 2600 },
+      { text: 'ROOT-0: "You think you can defeat me with a few lines of code?"', color: '#a3e635', size: 19, delay: 1900 },
+      { text: 'ROOT-0: "I am the architect of a perfect reality. You are a bug in it."', color: '#a3e635', size: 19, delay: 2600 },
     ],
   },
   {
     duration: 4600,
     lines: [
       { text: 'PLAYER: "Maybe not. But I know how to find a bug."', color: '#7ef2d0', size: 20 },
-      { text: 'TONY: "Kid, whatever you do — do not let him commit."', color: '#eaf3ff', size: 19, delay: 900 },
+      { text: 'ORIN: "Kid, whatever you do — do not let him commit."', color: '#eaf3ff', size: 19, delay: 900 },
       { text: '> git revert --multiverse', color: '#22d3ee', size: 34, delay: 2100 },
     ],
   },
   {
     duration: 3400,
     lines: [
-      { text: 'DOOM ENGINE: OFFLINE', color: '#22d3ee', size: 30 },
+      { text: 'ROOT-0 CORE: OFFLINE', color: '#22d3ee', size: 30 },
       { text: 'REALITY INTEGRITY: RESTORED', color: '#7ef2d0', size: 20, delay: 700 },
       { text: 'NEXUS SYSTEM: STABLE', color: '#7ef2d0', size: 20, delay: 1300 },
     ],
@@ -48,7 +48,7 @@ const STAGES: EndingStage[] = [
   {
     duration: 4600,
     lines: [
-      { text: 'TONY: "Coders..."', color: '#eaf3ff', size: 24 },
+      { text: 'ORIN: "Coders..."', color: '#eaf3ff', size: 24 },
       { text: 'TEAM: "ASSEMBLE!"', color: '#ffd166', size: 52, delay: 900 },
       { text: 'MIRA: "You did not fix this alone. We are still here."', color: '#ffd166', size: 18, delay: 1600 },
       { text: 'DECODIFY — CODERS ASSEMBLE', color: '#ffffff', size: 22, delay: 2400 },
@@ -60,7 +60,7 @@ const STAGES: EndingStage[] = [
     lines: [
       { text: 'NEURAL: "Master Commit interrupted at 97%. Reality restoration successful."', color: '#7ef2d0', size: 18 },
       { text: 'NEURAL: "Wait... I am detecting another signal."', color: '#ffd166', size: 19, delay: 1500 },
-      { text: 'TONY: "From where?"', color: '#eaf3ff', size: 18, delay: 2600 },
+      { text: 'ORIN: "From where?"', color: '#eaf3ff', size: 18, delay: 2600 },
       { text: 'NEURAL: "I do not know. It is not coming from our universe."', color: '#ffd166', size: 19, delay: 3600 },
       { text: 'UNKNOWN UNIVERSE DETECTED — SIGNAL: ACTIVE', color: '#ff8a8a', size: 17, delay: 4700 },
       { text: 'SOURCE: UNKNOWN', color: '#ff8a8a', size: 17, delay: 5400 },
@@ -76,7 +76,7 @@ const STAGES: EndingStage[] = [
 ];
 
 /**
- * Scripted final sequence for Coders Assemble levels: Doom hologram ->
+ * Scripted final sequence for Coders Assemble levels: ROOT-0 hologram ->
  * `git revert --multiverse` -> CODERS ASSEMBLE card -> 97% cliffhanger.
  * Auto-advances, skippable stage-by-stage (Enter/Space/click), then hands
  * the RunResult to the Result screen exactly once.

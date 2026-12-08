@@ -1,6 +1,8 @@
 import { registerEntity } from '@/core/Registry';
 import { Checkpoint } from '@/entities/Checkpoint';
 import { Coin } from '@/entities/Coin';
+import { DebugHazard } from '@/entities/DebugHazard';
+import { DebugPlatform } from '@/entities/DebugPlatform';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
@@ -64,6 +66,12 @@ registerEntity('patch.bridge', (scene, spec) => {
 
 // Safe Commit checkpoint: a one-shot respawn point for the current stage.
 registerEntity('checkpoint', (scene, spec) => new Checkpoint(scene, spec.x, spec.y));
+
+// CODE SHIFT: reality-dependent geometry (see systems/CodeShift.ts).
+registerEntity('platform.debug', (scene, spec) => {
+  return new DebugPlatform(scene, spec.x, spec.y, Math.max(1, Number(spec.width ?? 3)));
+});
+registerEntity('hazard.debug', (scene, spec) => new DebugHazard(scene, spec.x, spec.y));
 
 registerEntity('npc.keeper', (scene, spec) => {
   return new Npc(scene, spec.x, spec.y, {

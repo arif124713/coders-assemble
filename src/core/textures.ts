@@ -38,6 +38,8 @@ export const TEX = {
   patchBridge: 'patch-bridge',
   neuralAvatar: 'neural-avatar',
   antagonist: 'antagonist',
+  debugPlatform: 'debug-platform',
+  debugHazard: 'debug-hazard',
 } as const;
 
 /** Hero sheet: 12 frames of 32×32 (0 idle, 1–4 run, 5 jump, 6 fall, 7 hurt,
@@ -392,7 +394,7 @@ function drawGoal(ctx: Ctx): void {
   ctx.fill();
 }
 
-/** Doom Engine terminal: red while locked, cyan/green once 3/3 keys are held. */
+/** ROOT-0 Engine terminal: red while locked, cyan/green once 3/3 keys are held. */
 function drawTerminal(ctx: Ctx, unlocked: boolean): void {
   ctx.clearRect(0, 0, 32, 96);
   const accent = unlocked ? '#22d3ee' : '#ef4444';
@@ -829,6 +831,43 @@ function drawHero(ctx: Ctx): void {
   for (let i = 0; i < HERO_FRAME_COUNT; i++) drawFrame(i);
 }
 
+/** CODE SHIFT debug platform slab: cyan circuit plate, bright when solid. */
+function drawDebugPlatform(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 16);
+  ctx.fillStyle = '#164e63';
+  rounded(ctx, 0, 2, 32, 12, 3);
+  ctx.fill();
+  ctx.fillStyle = '#22d3ee';
+  ctx.fillRect(0, 2, 32, 2);
+  ctx.fillStyle = '#67e8f9';
+  ctx.fillRect(4, 8, 3, 3);
+  ctx.fillRect(14, 8, 3, 3);
+  ctx.fillRect(24, 8, 3, 3);
+  ctx.fillStyle = '#0b1220';
+  ctx.fillRect(0, 13, 32, 1);
+}
+
+/** CODE SHIFT debug hazard: corrupted violet shards on a dark base. */
+function drawDebugHazard(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = '#3b1226';
+  ctx.fillRect(1, 26, 30, 6);
+  const shard = (x: number, h: number, c: string): void => {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.moveTo(x, 28);
+    ctx.lineTo(x + 4, 28 - h);
+    ctx.lineTo(x + 8, 28);
+    ctx.closePath();
+    ctx.fill();
+  };
+  shard(2, 18, '#e879f9');
+  shard(12, 24, '#f0abfc');
+  shard(22, 15, '#c026d3');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(15, 6, 2, 3);
+}
+
 /** NEURAL portrait: abstract holographic AI face in cyan scan rings. */
 function drawNeuralAvatar(ctx: Ctx): void {
   const cx = 48;
@@ -944,6 +983,8 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.key, 24, 24, drawKey);
   makeCanvas(scene, TEX.goal, 32, 96, drawGoal);
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);
+  makeCanvas(scene, TEX.debugPlatform, 32, 16, drawDebugPlatform);
+  makeCanvas(scene, TEX.debugHazard, 32, 32, drawDebugHazard);
   makeCanvas(scene, TEX.neuralAvatar, 96, 96, drawNeuralAvatar);
   makeCanvas(scene, TEX.antagonist, 128, 192, drawAntagonist);
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);

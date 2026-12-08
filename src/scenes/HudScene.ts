@@ -19,6 +19,7 @@ export class HudScene extends Phaser.Scene {
   private scoreText!: Phaser.GameObjects.Text;
   private livesText!: Phaser.GameObjects.Text;
   private keysText!: Phaser.GameObjects.Text;
+  private modeText!: Phaser.GameObjects.Text;
   private keysRequired = 0;
   private section = '';
   private toast!: Phaser.GameObjects.Text;
@@ -101,6 +102,15 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.hud);
 
+    this.modeText = this.add
+      .text(GAME.WIDTH / 2, 63, 'NORMAL', {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        color: '#8aa4c4',
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.hud);
+
     this.toast = this.add
       .text(GAME.WIDTH / 2, 86, '', {
         fontFamily: GAME.FONT,
@@ -139,6 +149,10 @@ export class HudScene extends Phaser.Scene {
         this.refreshStats();
       }),
       bus.on('toast', ({ text }) => this.showToast(text)),
+      bus.on('codeshift:changed', ({ debug }) => {
+        this.modeText.setText(debug ? '◆ DEBUG MODE' : 'NORMAL');
+        this.modeText.setColor(debug ? '#e879f9' : '#8aa4c4');
+      }),
     );
 
     if (level?.hint) {

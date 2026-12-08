@@ -8,7 +8,10 @@ import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { getNeuralLine } from '@/ai/neural';
 import { createPlayer } from '@/content/player';
+import { CodeShiftController } from '@/systems/CodeShift';
 import type { Checkpoint } from '@/entities/Checkpoint';
+import type { DebugHazard } from '@/entities/DebugHazard';
+import type { DebugPlatform } from '@/entities/DebugPlatform';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
@@ -37,6 +40,8 @@ export interface WorldGroups {
   patchNodes: Phaser.Physics.Arcade.StaticGroup;
   bridges: Phaser.Physics.Arcade.StaticGroup;
   checkpoints: Phaser.Physics.Arcade.StaticGroup;
+  debugPlatforms: Phaser.Physics.Arcade.StaticGroup;
+  debugHazards: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
@@ -70,6 +75,15 @@ export class GameScene extends Phaser.Scene {
   surgePlayed = false;
   /** Attempt token: stale async NEURAL replies from a prior attempt are dropped. */
   private runToken = 0;
+  /** CODE SHIFT authority (single sync point for all debug geometry). */
+  readonly codeShift = new CodeShiftController();
+  /** ROOT-0 boss in nexus-03 (Phase 3); structural type avoids a cycle here. */
+  boss?: { onCodeShiftUsed(usageCount: number): void };
+  /** Debug Protocol run stats (Results screen + NEURAL context). */
+  deathsThisLevel = 0;
+  patchesRepaired = 0;
+  secretsFound = 0;
+  levelTimeMs = 0;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -93,6 +107,11 @@ export class GameScene extends Phaser.Scene {
     this.respawnPoint = undefined;
     this.surgePlayed = false;
     this.runToken += 1;
+    this.codeShift.reset();
+    this.deathsThisLevel = 0;
+    this.patchesRepaired = 0;
+    this.secretsFound = 0;
+    this.levelTimeMs = 0;
     this.platformPrev.clear();
     gameState.startLevel(def.id);
     input.clearTransient();
@@ -113,6 +132,8 @@ export class GameScene extends Phaser.Scene {
       patchNodes: this.physics.add.staticGroup(),
       bridges: this.physics.add.staticGroup(),
       checkpoints: this.physics.add.staticGroup(),
+      debugPlatforms: this.physics.add.staticGroup(),
+      debugHazards: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(
@@ -131,6 +152,7 @@ export class GameScene extends Phaser.Scene {
 
     this.setupCamera();
     this.setupCollisions();
+    this.syncReality();
     this.enhanceNeuralDialogue();
 
     // One pooled emitter for every burst this attempt (no per-event alloc).
@@ -196,6 +218,8 @@ export class GameScene extends Phaser.Scene {
     this.updateSection();
     this.updatePatchPrompt();
     if (input.consumeInteract()) this.tryPatch();
+    if (input.consumeCodeShift()) this.toggleCodeShift();
+    this.levelTimeMs += delta;
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer();
   }
@@ -215,6 +239,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.level.oneways);
     this.physics.add.collider(this.player, this.groups.platforms);
     this.physics.add.collider(this.player, this.groups.bridges);
+    this.physics.add.collider(this.player, this.groups.debugPlatforms);
 
     this.physics.add.collider(this.groups.enemies, this.level.solids);
     this.physics.add.collider(this.groups.enemies, this.level.oneways);
@@ -236,6 +261,21 @@ export class GameScene extends Phaser.Scene {
 
     this.physics.add.overlap(this.player, this.groups.hazards, () => {
       this.killPlayer();
+    });
+
+    // CODE SHIFT hazards: lethal in Normal Mode only (body off in Debug).
+    this.physics.add.overlap(this.player, this.groups.debugHazards, (_p, object) => {
+      if ((object as DebugHazard).body.enable) this.killPlayer();
+    });
+
+    // Secret accounting: first Debug-Mode touch of a hidden platform.
+    this.physics.add.overlap(this.player, this.groups.debugPlatforms, (_p, object) => {
+      const platform = object as DebugPlatform;
+      if (this.codeShift.debug && !platform.secretTouched) {
+        platform.secretTouched = true;
+        this.secretsFound += 1;
+        bus.emit('toast', { text: 'SECRET ROUTE FOUND' });
+      }
     });
 
     this.physics.add.overlap(this.player, this.groups.springs, (_p, object) => {
@@ -357,7 +397,7 @@ export class GameScene extends Phaser.Scene {
     bus.emit('corruption:surge', { levelId: this.levelDef.id });
   }
 
-  /** Keep the Doom Engine screen in sync with the mandatory key count. */
+  /** Keep the ROOT-0 Engine screen in sync with the mandatory key count. */
   private refreshGoalState(required: number): void {
     if (required <= 0) return;
     this.level.goal?.setUnlocked(gameState.keys.length >= required);
@@ -479,6 +519,56 @@ export class GameScene extends Phaser.Scene {
     this.burst(spring.x, spring.y - 8, 0xff8ba5, 6);
   }
 
+  /** CODE SHIFT (Q): the single authority syncing all debug geometry. */
+  private toggleCodeShift(): void {
+    if (this.finished || this.dying) return;
+    const result = this.codeShift.toggle(this.isEmbeddedInDebugGeometry());
+    if (!result.ok) {
+      playSfx(this, 'terminal', { volume: 0.35, rate: 0.7 });
+      bus.emit('toast', { text: 'SHIFT BLOCKED — MOVE CLEAR OF DEBUG GEOMETRY' });
+      return;
+    }
+    this.syncReality();
+    const debug = result.mode === 'debug';
+    playSfx(this, 'patch', { volume: 0.4, rate: debug ? 1.3 : 0.85 });
+    if (!reducedMotionEnabled()) {
+      this.cameras.main.flash(110, ...(debug ? ([34, 211, 238] as const) : ([232, 121, 249] as const)));
+    }
+    bus.emit('codeshift:changed', { debug });
+    bus.emit('toast', { text: debug ? 'DEBUG MODE — HIDDEN ROUTES ONLINE' : 'NORMAL MODE' });
+    this.boss?.onCodeShiftUsed(this.codeShift.usageCount);
+  }
+
+  /** Apply the current reality to every debug entity atomically. */
+  private syncReality(): void {
+    const debug = this.codeShift.debug;
+    for (const child of this.groups.debugPlatforms.getChildren()) {
+      (child as DebugPlatform).setReality(debug);
+    }
+    for (const child of this.groups.debugHazards.getChildren()) {
+      (child as DebugHazard).setReality(debug);
+    }
+  }
+
+  /**
+   * True when the player's body volume is inside a debug platform, so a
+   * shift would embed them in (or drop them through) solid geometry.
+   * Standing exactly on top (edge contact only) does not count.
+   */
+  private isEmbeddedInDebugGeometry(): boolean {
+    const b = this.player.body;
+    const shrink = 4;
+    return (this.groups.debugPlatforms.getChildren() as DebugPlatform[]).some((p) => {
+      const o = p.body;
+      return (
+        b.x + shrink < o.x + o.width &&
+        b.x + b.width - shrink > o.x &&
+        b.y + shrink < o.y + o.height &&
+        b.y + b.height - shrink > o.y
+      );
+    });
+  }
+
   /** Safe Commit: activate a one-shot respawn point for this stage. */
   private handleCheckpoint(checkpoint: Checkpoint): void {
     if (!checkpoint.activate()) return;
@@ -539,6 +629,7 @@ export class GameScene extends Phaser.Scene {
     const node = this.nearPatchNode;
     if (!node || node.repaired) return;
     if (!node.repair()) return;
+    this.patchesRepaired += 1;
     this.player.playPatch(this.time.now);
 
     const linked = (this.groups.bridges.getChildren() as PatchBridge[])
@@ -594,6 +685,7 @@ export class GameScene extends Phaser.Scene {
     this.dying = true;
 
     this.player.kill();
+    this.deathsThisLevel += 1;
     const alive = gameState.loseLife();
     if (!reducedMotionEnabled()) this.cameras.main.shake(140, 0.009);
 

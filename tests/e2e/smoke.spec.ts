@@ -459,3 +459,50 @@ test('reduced motion toggled in pause calms ambient tweens on resume', async ({ 
   expect(calmed).toBe(true);
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('CODE SHIFT toggles debug platforms and hazards together', async ({ page }) => {
+  const errors = collectErrors(page);
+  await bootToTitle(page);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(
+    () => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      return game.scene.isActive('Game') && game.scene.getScene('Game')?.levelDef?.id === 'nexus-01';
+    },
+    null,
+    { timeout: 10000 },
+  );
+
+  const state = () =>
+    page.evaluate(() => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      const scene = game.scene.getScene('Game');
+      return {
+        debug: scene.codeShift.debug as boolean,
+        platformOn: scene.groups.debugPlatforms.getChildren()[0].body.enable as boolean,
+        hazardOn: scene.groups.debugHazards.getChildren()[0].body.enable as boolean,
+      };
+    });
+  expect(await state()).toEqual({ debug: false, platformOn: false, hazardOn: true });
+
+  // Stand over the hidden platform and shift: it becomes solid, hazard off.
+  await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const scene = game.scene.getScene('Game');
+    const p = scene.groups.debugPlatforms.getChildren()[0];
+    scene.player.body.reset(p.x, p.y - 60);
+  });
+  await page.keyboard.press('q');
+  await page.waitForTimeout(600);
+  expect(await state()).toEqual({ debug: true, platformOn: true, hazardOn: false });
+
+  // Shifting back while standing on top is allowed (edge contact != embedded).
+  await page.keyboard.press('q');
+  await page.waitForTimeout(600);
+  expect(await state()).toEqual({ debug: false, platformOn: false, hazardOn: true });
+  expect(errors, errors.join('\n')).toEqual([]);
+});

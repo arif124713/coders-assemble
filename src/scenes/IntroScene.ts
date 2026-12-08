@@ -24,18 +24,18 @@ const LINES: IntroLine[] = [
   { text: 'NEXUS SYSTEM: ONLINE', color: '#eaf3ff' },
   { text: 'WARNING: REALITY INTEGRITY: 72%', color: '#ffd166' },
   { text: 'CRITICAL ERROR: ROOT ACCESS OVERRIDDEN', color: '#ff8a8a' },
-  { text: 'UNKNOWN USER: DOOM', color: '#ff8a8a' },
-  { text: 'DOOM: "Every reality has flaws. I will remove them all."', color: '#a3e635' },
+  { text: 'UNKNOWN USER: ROOT-0', color: '#ff8a8a' },
+  { text: 'ROOT-0: "Every reality has flaws. I will remove them all."', color: '#a3e635' },
   {
-    text: 'DOOM: "I have seen what chance can take. I will not leave reality to chance again."',
+    text: 'ROOT-0: "I have seen what chance can take. I will not leave reality to chance again."',
     color: '#a3e635',
   },
-  { text: 'TONY: "You are trying to rewrite reality like it is software?"', color: '#7ef2d0' },
-  { text: 'DOOM: "Reality IS code, Stark. And I have the root password."', color: '#a3e635' },
-  { text: 'AVENGERS PROTOCOL: FAILED', color: '#ff8a8a' },
+  { text: 'ORIN: "You are trying to rewrite reality like it is software?"', color: '#7ef2d0' },
+  { text: 'ROOT-0: "Reality IS code, coder. And I have the root password."', color: '#a3e635' },
+  { text: 'GUARDIAN PROTOCOL: FAILED', color: '#ff8a8a' },
   { text: 'MULTIVERSE COLLAPSE: INITIATED', color: '#ff8a8a' },
-  { text: 'TONY: "You do not need a superpower to save the world."', color: '#7ef2d0' },
-  { text: 'TONY: "All you need is the ability to find what is broken."', color: '#7ef2d0' },
+  { text: 'ORIN: "You do not need a superpower to save the world."', color: '#7ef2d0' },
+  { text: 'ORIN: "All you need is the ability to find what is broken."', color: '#7ef2d0' },
   { text: '>> THE CODER INITIATIVE: ACTIVE', color: '#22d3ee' },
 ];
 
@@ -94,7 +94,7 @@ export class IntroScene extends Phaser.Scene {
       });
     }
 
-    // Antagonist hologram (fades in for the DOOM lines) + NEURAL avatar mark.
+    // Antagonist hologram (fades in for the ROOT-0 lines) + NEURAL avatar mark.
     const antagonist = this.add
       .image(GAME.WIDTH - 176, 232, TEX.antagonist)
       .setDisplaySize(132, 198)
@@ -109,7 +109,7 @@ export class IntroScene extends Phaser.Scene {
     }
 
     this.add
-      .text(GAME.WIDTH / 2, 56, 'PROJECT NEXUS // STARK LABORATORY', {
+      .text(GAME.WIDTH / 2, 56, 'PROJECT NEXUS // ACCESS LABORATORY', {
         fontFamily: GAME.MONO,
         fontSize: '15px',
         color: '#22d3ee',
