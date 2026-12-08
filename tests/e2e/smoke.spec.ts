@@ -660,3 +660,73 @@ test('ROOT-0 boss: shift opens phase 2, patches open phase 3, keys finish', asyn
   );
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('results screen carries time/deaths/keys/patches/rank stats', async ({ page }) => {
+  const errors = collectErrors(page);
+  await bootToTitle(page);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(
+    () => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      return game.scene.isActive('Game') && game.scene.getScene('Game')?.levelDef?.id === 'nexus-01';
+    },
+    null,
+    { timeout: 10000 },
+  );
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(() => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      const scene = game.scene.getScene('Game');
+      const key = scene.groups.keys.getChildren()[0];
+      scene.player.body.reset(key.x, key.y);
+    });
+    await page.waitForTimeout(450);
+  }
+  await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const scene = game.scene.getScene('Game');
+    scene.player.body.reset(scene.level.goal.x, scene.level.goal.y - 30);
+  });
+  await page.waitForFunction(
+    () => (window as { __DECODIFY__?: any }).__DECODIFY__.scene.isActive('Result'),
+    null,
+    { timeout: 10000 },
+  );
+  const stats = await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const r = game.scene.getScene('Result').result;
+    return {
+      rank: r.rank as string,
+      timeMs: r.timeMs as number,
+      deaths: r.deaths as number,
+      keysCollected: r.keysCollected as number,
+      patchesRepaired: r.patchesRepaired as number,
+      secrets: r.secrets as number,
+    };
+  });
+  expect(['S', 'A', 'B', 'C']).toContain(stats.rank);
+  expect(stats.timeMs).toBeGreaterThan(0);
+  expect(stats.deaths).toBe(0);
+  expect(stats.keysCollected).toBe(3);
+  expect(stats.patchesRepaired).toBe(0);
+  expect(stats.secrets).toBe(0);
+  const texts = await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const scene = game.scene.getScene('Result');
+    const out: string[] = [];
+    const walk = (list: any[]) =>
+      list.forEach((o: any) => {
+        if (o.type === 'Text' && o.text) out.push(o.text);
+        if (o.list) walk(o.list);
+      });
+    walk(scene.children.list);
+    return out.join(' | ');
+  });
+  expect(texts).toContain('RANK');
+  expect(texts).toContain('Keys');
+  expect(errors, errors.join('\n')).toEqual([]);
+});

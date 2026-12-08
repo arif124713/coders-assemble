@@ -78,4 +78,36 @@ describe('SaveManager', () => {
     expect(second.isUnlocked('1-2')).toBe(true);
     expect(second.isUnlocked('1-3')).toBe(true);
   });
+
+  it('migrates old saves without time/rank and merges new stats', () => {
+    const storage = memoryStorage();
+    storage.setItem(
+      'decodify.save.v1',
+      JSON.stringify({ version: 1, unlocked: ['nexus-01', 'nexus-02'], best: { 'nexus-01': { coins: 7, score: 300 } } }),
+    );
+    const save = new SaveManager(storage);
+    expect(save.bestFor('nexus-01')).toEqual({ coins: 7, score: 300 });
+
+    save.recordBest('nexus-01', { coins: 5, score: 250, timeMs: 90000, rank: 'A' });
+    expect(save.bestFor('nexus-01')).toEqual({ coins: 7, score: 300, timeMs: 90000, rank: 'A' });
+
+    save.recordBest('nexus-01', { coins: 9, score: 100, timeMs: 120000, rank: 'C' });
+    // Coins/score keep maxima, time keeps the minimum, rank keeps the best.
+    expect(save.bestFor('nexus-01')).toEqual({ coins: 9, score: 300, timeMs: 90000, rank: 'A' });
+  });
+
+  it('sanitizes corrupt best entries instead of trusting them', () => {
+    const storage = memoryStorage();
+    storage.setItem(
+      'decodify.save.v1',
+      JSON.stringify({
+        version: 1,
+        unlocked: ['nexus-01'],
+        best: { 'nexus-01': { coins: 'lots', score: -5, timeMs: -1, rank: 'Z' }, 'nexus-02': 'junk' },
+      }),
+    );
+    const save = new SaveManager(storage);
+    expect(save.bestFor('nexus-01')).toEqual({ coins: 0, score: 0 });
+    expect(save.bestFor('nexus-02')).toBeUndefined();
+  });
 });

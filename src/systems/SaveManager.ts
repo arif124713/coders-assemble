@@ -1,4 +1,5 @@
 import { SAVE_KEY } from '@/config/game';
+import { isRank, rankBetter, type Rank } from '@/systems/ranking';
 
 /** Minimal storage interface so the save system is testable in Node. */
 export interface StorageLike {
@@ -10,6 +11,10 @@ export interface StorageLike {
 export interface BestEntry {
   coins: number;
   score: number;
+  /** Fastest completion time (Debug Protocol stats; absent in old saves). */
+  timeMs?: number;
+  /** Best rank achieved (absent in old saves). */
+  rank?: Rank;
 }
 
 export interface SaveData {
@@ -62,13 +67,29 @@ export class SaveManager {
 
   private migrate(raw: Partial<SaveData>): SaveData {
     if (raw.version !== 1) return defaultSave();
+    const best: Record<string, BestEntry> = {};
+    if (raw.best && typeof raw.best === 'object') {
+      for (const [levelId, entry] of Object.entries(raw.best)) {
+        if (!entry || typeof entry !== 'object') continue;
+        const e = entry as Partial<BestEntry>;
+        const clean: BestEntry = {
+          coins: Number.isFinite(e.coins) ? Math.max(0, Math.floor(e.coins as number)) : 0,
+          score: Number.isFinite(e.score) ? Math.max(0, Math.floor(e.score as number)) : 0,
+        };
+        if (typeof e.timeMs === 'number' && Number.isFinite(e.timeMs) && e.timeMs > 0) {
+          clean.timeMs = Math.floor(e.timeMs);
+        }
+        if (isRank(e.rank)) clean.rank = e.rank;
+        best[levelId] = clean;
+      }
+    }
     return {
       version: 1,
       unlocked:
         Array.isArray(raw.unlocked) && raw.unlocked.length > 0
           ? [...new Set([...DEFAULT_UNLOCKED, ...raw.unlocked])]
           : [...DEFAULT_UNLOCKED],
-      best: raw.best && typeof raw.best === 'object' ? raw.best : {},
+      best,
     };
   }
 
@@ -117,10 +138,19 @@ export class SaveManager {
 
   recordBest(levelId: string, entry: BestEntry): void {
     const previous = this.data.best[levelId];
-    this.data.best[levelId] = {
+    const merged: BestEntry = {
       coins: Math.max(previous?.coins ?? 0, entry.coins),
       score: Math.max(previous?.score ?? 0, entry.score),
     };
+    if (entry.timeMs !== undefined || previous?.timeMs !== undefined) {
+      merged.timeMs =
+        entry.timeMs !== undefined && previous?.timeMs !== undefined
+          ? Math.min(entry.timeMs, previous.timeMs)
+          : (entry.timeMs ?? previous?.timeMs);
+    }
+    const rank = rankBetter(previous?.rank, entry.rank);
+    if (rank) merged.rank = rank;
+    this.data.best[levelId] = merged;
     this.persist();
   }
 

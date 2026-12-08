@@ -49,21 +49,44 @@ export class ResultScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
+    const fmtTime = (ms: number): string => {
+      const totalSec = Math.floor(ms / 1000);
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec % 60;
+      const t = Math.floor((ms % 1000) / 100);
+      return `${m}:${String(s).padStart(2, '0')}.${t}`;
+    };
+
+    if (complete && data.rank) {
+      this.add
+        .text(GAME.WIDTH / 2, 200, `RANK  ${data.rank}`, {
+          fontFamily: GAME.FONT,
+          fontSize: '34px',
+          fontStyle: 'bold',
+          color: data.rank === 'S' ? '#ffd166' : '#9fe8ff',
+          stroke: '#0b1220',
+          strokeThickness: 6,
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay);
+    }
+
     const lines = complete
       ? [
-          `Coins collected   ${data.coins}`,
-          `Score             ${data.score}`,
+          `Coins collected   ${data.coins}      Score   ${data.score}`,
+          `Time   ${fmtTime(data.timeMs ?? 0)}      Deaths   ${data.deaths ?? 0}`,
+          `Keys   ${data.keysCollected ?? 0}/${level?.keysRequired ?? 0}   ·   Patches   ${data.patchesRepaired ?? 0}   ·   Secrets   ${data.secrets ?? 0}`,
           `Lives remaining   ${data.lives}`,
         ]
       : [`Coins collected   ${data.coins}`, `Score             ${data.score}`];
 
     this.add
-      .text(GAME.WIDTH / 2, 236, lines.join('\n'), {
+      .text(GAME.WIDTH / 2, 238, lines.join('\n'), {
         fontFamily: GAME.MONO,
-        fontSize: '17px',
+        fontSize: '16px',
         color: '#dbe7ff',
         align: 'center',
-        lineSpacing: 8,
+        lineSpacing: 5,
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.overlay);
@@ -72,8 +95,10 @@ export class ResultScene extends Phaser.Scene {
       this.add
         .text(
           GAME.WIDTH / 2,
-          316,
-          `best on this level   ${best.coins} coins  ·  ${best.score} pts`,
+          344,
+          `best on this level   ${best.coins} coins  ·  ${best.score} pts${
+            best.timeMs ? `  ·  ${fmtTime(best.timeMs)}` : ''
+          }${best.rank ? `  ·  Rank ${best.rank}` : ''}`,
           {
             fontFamily: GAME.MONO,
             fontSize: '13px',

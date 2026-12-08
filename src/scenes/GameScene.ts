@@ -25,6 +25,7 @@ import type { Player } from '@/entities/Player';
 import { Root0Boss } from '@/entities/Root0Boss';
 import type { Spring } from '@/entities/Spring';
 import { getLevel, nextLevel } from '@/levels/worlds';
+import { rankFor, type Rank } from '@/systems/ranking';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
@@ -90,6 +91,7 @@ export class GameScene extends Phaser.Scene {
   patchesRepaired = 0;
   secretsFound = 0;
   levelTimeMs = 0;
+  finalRank?: Rank;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -119,6 +121,7 @@ export class GameScene extends Phaser.Scene {
     this.patchesRepaired = 0;
     this.secretsFound = 0;
     this.levelTimeMs = 0;
+    this.finalRank = undefined;
     this.platformPrev.clear();
     gameState.startLevel(def.id);
     input.clearTransient();
@@ -876,9 +879,19 @@ export class GameScene extends Phaser.Scene {
     this.player.body.enable = false;
     this.level.goal?.setUnlocked(true);
 
+    this.finalRank = rankFor({
+      timeMs: this.levelTimeMs,
+      deaths: this.deathsThisLevel,
+      keysCollected: gameState.keys.length,
+      keysRequired: this.levelDef.keysRequired ?? 0,
+      patchesRepaired: this.patchesRepaired,
+      secrets: this.secretsFound,
+    });
     save.recordBest(this.levelDef.id, {
       coins: gameState.levelCoins,
       score: gameState.levelScore,
+      timeMs: Math.round(this.levelTimeMs),
+      rank: this.finalRank,
     });
 
     const next = nextLevel(this.levelDef.id);
@@ -909,6 +922,12 @@ export class GameScene extends Phaser.Scene {
       coins: gameState.levelCoins,
       score: gameState.levelScore,
       lives: outcome === 'gameover' ? 0 : gameState.lives,
+      timeMs: Math.round(this.levelTimeMs),
+      deaths: this.deathsThisLevel,
+      keysCollected: gameState.keys.length,
+      patchesRepaired: this.patchesRepaired,
+      secrets: this.secretsFound,
+      rank: outcome === 'complete' ? this.finalRank : undefined,
     };
 
     this.scene.stop(SCENES.HUD);
