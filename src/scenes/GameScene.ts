@@ -237,7 +237,12 @@ export class GameScene extends Phaser.Scene {
       gameState.prepareRestart();
       this.scene.restart({ levelId: this.levelDef.id });
     });
-    this.input.keyboard?.once('keydown', () => startMusic(this));
+    this.input.keyboard?.once('keydown', () => {
+      // Distinct loop per campaign level; starter levels keep the shared one.
+      const music =
+        this.levelDef.id === 'nexus-02' ? 'music-n2' : this.levelDef.id === 'nexus-01' ? 'music-n1' : 'music';
+      startMusic(this, music);
+    });
     this.input.keyboard?.on('keydown-M', () => {
       const muted = toggleMute(this);
       bus.emit('toast', { text: muted ? 'Sound muted' : 'Sound on' });
@@ -461,20 +466,49 @@ export class GameScene extends Phaser.Scene {
     const node = this.nearPatchNode;
     if (!node || node.repaired) return;
     if (!node.repair()) return;
+    this.player.playPatch(this.time.now);
+
+    const linked = (this.groups.bridges.getChildren() as PatchBridge[])
+      .filter((bridge) => bridge.linkId === node.linkId)
+      .sort((a, b) => a.x - b.x);
 
     let opened = 0;
-    for (const child of this.groups.bridges.getChildren()) {
-      const bridge = child as PatchBridge;
-      if (bridge.linkId !== node.linkId) continue;
-      if (!bridge.repair()) continue;
+    linked.forEach((bridge, i) => {
+      if (!bridge.repair(i * 45)) return;
       opened += 1;
       this.burst(bridge.x, bridge.y - 14, 0x22d3ee, 12);
+    });
+
+    // Energy bolt from the node to the first linked bridge segment.
+    const first = linked[0];
+    if (first) {
+      const fromX = node.x;
+      const fromY = node.y - 24;
+      const toX = first.x - first.displayWidth / 2;
+      const toY = first.y - 16;
+      const len = Math.hypot(toX - fromX, toY - fromY);
+      if (len > 8) {
+        const bolt = this.add
+          .rectangle((fromX + toX) / 2, (fromY + toY) / 2, len, 3, 0x7ef2d0, 0.9)
+          .setDepth(DEPTH.effects)
+          .setRotation(Math.atan2(toY - fromY, toX - fromX));
+        this.tweens.add({
+          targets: bolt,
+          alpha: 0,
+          scaleY: 0.2,
+          duration: 320,
+          ease: 'Quad.easeOut',
+          onComplete: () => bolt.destroy(),
+        });
+      }
     }
 
-    playSfx(this, 'terminal', { volume: 0.45, rate: 1.35 });
+    playSfx(this, 'patch', { volume: 0.55 });
+    playSfx(this, 'terminal', { volume: 0.3, rate: 1.35 });
     this.cameras.main.flash(110, 34, 211, 238);
+    this.cameras.main.shake(70, 0.0025);
     bus.emit('toast', {
-      text: opened > 0 ? 'PATCH COMPLETE — DATA BRIDGE ONLINE' : 'PATCH COMPLETE',
+      text: opened > 0 ? 'PATCH COMPLETE - DATA BRIDGE ONLINE' : 'PATCH COMPLETE',
     });
   }
 
@@ -539,6 +573,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     playSfx(this, 'terminal', { volume: 0.65 });
+    this.player.victory();
     this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
     this.cameras.main.flash(180, 255, 255, 255);
 

@@ -91,6 +91,20 @@ const files = {
     { dur: 0.12, f0: midi(79), f1: midi(79), vol: 0.45, type: 'bright' },
     { dur: 0.34, f0: midi(84), f1: midi(84), vol: 0.5, type: 'bright' },
   ]),
+  // Cinematic-upgrade one-shots (original synth, guarded playback).
+  'neural.wav': render([
+    { dur: 0.07, f0: 880, f1: 880, vol: 0.4, type: 'bright' },
+    { dur: 0.12, f0: 1320, f1: 1320, vol: 0.4, type: 'bright' },
+  ]),
+  'patch.wav': render([
+    { dur: 0.14, f0: 220, f1: 440, vol: 0.5, type: 'bright' },
+    { dur: 0.14, f0: 440, f1: 880, vol: 0.5, type: 'bright' },
+    { dur: 0.22, f0: 880, f1: 1320, vol: 0.45, type: 'bright' },
+  ], { noise: 0.06 }),
+  'villain.wav': render([
+    { dur: 0.45, f0: midi(36), f1: midi(36), vol: 0.65 },
+    { dur: 0.45, f0: midi(37), f1: midi(35), vol: 0.6 },
+  ]),
 };
 
 // 8-second seamless minor-key loop: bass pulse + slow arpeggio, 16 steps.
@@ -111,6 +125,31 @@ const target = SR * 8;
 while (musicRaw.length < target) musicRaw.push(0);
 const music = musicRaw.slice(0, target).map((v) => v * 0.55);
 files['music.wav'] = music;
+
+// Distinct seamless 8s loops per campaign level (fallback-safe: the game
+// only plays these when the files exist). Alternating bass/arp steps.
+function makeLoop(roots, arpNotes, stepDur = 0.25, vol = 0.5) {
+  const segs = [];
+  for (let bar = 0; bar < 4; bar++) {
+    for (let s = 0; s < 4; s++) {
+      const root = roots[bar];
+      segs.push({ dur: stepDur, f0: midi(root), f1: midi(root), vol: vol * 0.7, type: 'bright' });
+      segs.push({
+        dur: stepDur,
+        f0: midi(root + arpNotes[(s + bar) % arpNotes.length]),
+        f1: midi(root + arpNotes[(s + bar) % arpNotes.length]),
+        vol: vol * 0.45,
+        type: 'bright',
+      });
+    }
+  }
+  const raw = render(segs);
+  while (raw.length < target) raw.push(0);
+  return raw.slice(0, target).map((v) => v * 0.55);
+}
+// Level 1: brighter A-minor climb. Level 2: lower, darker D-minor descent.
+files['music-n1.wav'] = makeLoop([45, 41, 48, 43], [12, 15, 19, 24, 19, 15]);
+files['music-n2.wav'] = makeLoop([38, 36, 41, 34], [12, 14, 19, 12, 17, 14]);
 
 mkdirSync(OUT, { recursive: true });
 for (const [name, samples] of Object.entries(files)) {

@@ -14,6 +14,11 @@ export function registerAnimations(scene: Phaser.Scene, spec: PlayerSpec): void 
   create(scene, 'player-jump', frames(spec.anims.jump), 1, 0);
   create(scene, 'player-fall', frames(spec.anims.fall), 1, 0);
   create(scene, 'player-hurt', frames(spec.anims.hurt), 1, 0);
+  // Cinematic action poses (landing compression, patch reach, victory).
+  // Guarded so an older custom sheet without these frames simply skips them.
+  if (spec.anims.land?.length) create(scene, 'player-land', frames(spec.anims.land), 8, 0);
+  if (spec.anims.patch?.length) create(scene, 'player-patch', frames(spec.anims.patch), 8, 0);
+  if (spec.anims.victory?.length) create(scene, 'player-victory', frames(spec.anims.victory), 6, 0);
 
   create(
     scene,

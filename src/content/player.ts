@@ -6,9 +6,10 @@ import type { GameScene } from '@/scenes/GameScene';
  * │  YOUR CHARACTER LIVES HERE                                       │
  * └──────────────────────────────────────────────────────────────────┘
  *
- * The hero sheet is 8 frames of 32×32 in this order:
+ * The hero sheet is 12 frames of 32×32 in this order:
  *
- *   0 idle | 1 2 3 4 run | 5 jump | 6 fall | 7 hurt
+ *   0 idle | 1 2 3 4 run | 5 jump | 6 fall | 7 hurt | 8 land | 9 patch |
+ *   10 victory | 11 blink
  *
  * To use your own art:
  *   1. draw/save a PNG with that exact layout (256×32)
@@ -27,6 +28,9 @@ export interface PlayerSpec {
     jump: number[];
     fall: number[];
     hurt: number[];
+    land: number[];
+    patch: number[];
+    victory: number[];
   };
   runFrameRate: number;
 }
@@ -41,6 +45,9 @@ export const PLAYER_SPEC: PlayerSpec = {
     jump: [5],
     fall: [6],
     hurt: [7],
+    land: [8],
+    patch: [9],
+    victory: [10],
   },
   runFrameRate: 12,
 };

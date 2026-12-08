@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { playSfx } from '@/core/sfx';
 import { TEX } from '@/core/textures';
+import { NeuralDialogue } from '@/ui/NeuralDialogue';
 import type { GameScene } from '@/scenes/GameScene';
 
 export interface NpcOptions {
@@ -25,6 +27,7 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
   private nextTalkAt = 0;
   private bubble?: Phaser.GameObjects.Text;
   private label: Phaser.GameObjects.Text;
+  private dialogue?: NeuralDialogue;
 
   constructor(scene: GameScene, x: number, y: number, options: NpcOptions) {
     super(scene, x, y, options.texture ?? TEX.npc);
@@ -50,6 +53,7 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     this.once('destroy', () => {
       this.label.destroy();
       this.bubble?.destroy();
+      this.dialogue?.destroy();
     });
   }
 
@@ -82,7 +86,15 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
 
     const line = this.lines[this.lineIndex % this.lines.length];
     this.lineIndex += 1;
-    this.showBubble(line);
+    if (this.npcName === 'NEURAL') {
+      // Rich panel (portrait + typewriter) for NEURAL; plain bubble for others.
+      this.dialogue ??= new NeuralDialogue(this.scene);
+      this.dialogue.show(this.x, this.y - 58, this.npcName, line);
+      this.bubble = this.dialogue.bodyText;
+      playSfx(this.scene, 'neural', { volume: 0.3 });
+    } else {
+      this.showBubble(line);
+    }
   }
 
   private showBubble(line: string): void {

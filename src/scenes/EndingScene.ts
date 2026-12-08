@@ -3,6 +3,7 @@ import { DEPTH, GAME, SCENES } from '@/config/game';
 import { createBackground } from '@/core/background';
 import { playSfx } from '@/core/sfx';
 import { resolveTheme } from '@/config/theme';
+import { TEX } from '@/core/textures';
 import type { RunResult } from '@/types';
 
 interface EndingLine {
@@ -86,6 +87,7 @@ export class EndingScene extends Phaser.Scene {
   private finished = false;
   private stageTexts: Phaser.GameObjects.Text[] = [];
   private timer?: Phaser.Time.TimerEvent;
+  private antagonist?: Phaser.GameObjects.Image;
 
   constructor() {
     super(SCENES.ENDING);
@@ -101,6 +103,13 @@ export class EndingScene extends Phaser.Scene {
       .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x05080d, 0.9)
       .setOrigin(0)
       .setDepth(DEPTH.background);
+
+    // Antagonist hologram, staged in during the silicon confrontation.
+    this.antagonist = this.add
+      .image(GAME.WIDTH - 132, 196, TEX.antagonist)
+      .setDisplaySize(156, 234)
+      .setAlpha(0)
+      .setDepth(DEPTH.background + 2);
 
     this.showStage(0);
 
@@ -120,6 +129,35 @@ export class EndingScene extends Phaser.Scene {
       return;
     }
     if (index === 2) playSfx(this, 'victory', { volume: 0.6 });
+
+    // Staging: hologram presence, camera move, restoration impact.
+    const holo = this.antagonist;
+    if (holo) {
+      this.tweens.killTweensOf(holo);
+      if (index === 0) {
+        playSfx(this, 'villain', { volume: 0.5 });
+        holo.setAlpha(0).setX(GAME.WIDTH - 132);
+        this.tweens.add({ targets: holo, alpha: 0.9, duration: 600 });
+        this.tweens.add({
+          targets: holo,
+          x: holo.x + 4,
+          duration: 80,
+          yoyo: true,
+          repeat: 12,
+          ease: 'Stepped',
+        });
+        this.cameras.main.zoomTo(1.12, 1000);
+      } else if (index === 1) {
+        this.tweens.add({ targets: holo, alpha: 0.35, duration: 500 });
+      } else if (index === 2) {
+        this.tweens.add({ targets: holo, alpha: 0, duration: 350 });
+        this.cameras.main.zoomTo(1, 800);
+        this.cameras.main.flash(180, 126, 242, 208);
+        this.cameras.main.shake(140, 0.004);
+      } else {
+        holo.setAlpha(0);
+      }
+    }
 
     const totalHeight = stage.lines.length * 44;
     const startY = GAME.HEIGHT / 2 - totalHeight / 2;

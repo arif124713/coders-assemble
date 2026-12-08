@@ -11,6 +11,7 @@ import type Phaser from 'phaser';
 const MUTE_KEY = 'decodify.muted.v1';
 let muted: boolean | null = null;
 let musicInstance: Phaser.Sound.BaseSound | null = null;
+let musicKey: string | null = null;
 
 function loadMuted(): boolean {
   if (muted !== null) return muted;
@@ -62,16 +63,26 @@ export function playSfx(
   }
 }
 
-/** Start the looping music once (call after a user gesture). */
-export function startMusic(scene: Phaser.Scene): void {
+/** Start (or switch) the looping music once after a user gesture. */
+export function startMusic(scene: Phaser.Scene, key = 'music'): void {
   try {
+    // Missing per-level loop → fall back to the shared loop, then to silence.
+    const wanted = scene.cache.audio.exists(key) ? key : 'music';
     if (musicInstance) {
-      if (!musicInstance.isPlaying) musicInstance.play();
-      return;
+      if (musicKey !== wanted) {
+        musicInstance.stop();
+        musicInstance.destroy();
+        musicInstance = null;
+        musicKey = null;
+      } else {
+        if (!musicInstance.isPlaying) musicInstance.play();
+        return;
+      }
     }
-    if (!scene.cache.audio.exists('music')) return;
+    if (!scene.cache.audio.exists(wanted)) return;
     scene.sound.mute = loadMuted();
-    musicInstance = scene.sound.add('music', { loop: true, volume: 0.32 });
+    musicInstance = scene.sound.add(wanted, { loop: true, volume: 0.32 });
+    musicKey = wanted;
     musicInstance.play();
   } catch {
     // Silent game is always acceptable.

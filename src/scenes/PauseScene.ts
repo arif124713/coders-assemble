@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { Button } from '@/ui/Button';
+import { addCornerBrackets } from '@/ui/panel';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 
@@ -21,6 +22,12 @@ export class PauseScene extends Phaser.Scene {
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.overlay - 1);
+
+    // Corner-bracket panel framing the menu buttons.
+    this.add
+      .rectangle(GAME.WIDTH / 2, 292, 372, 226, 0x0b1220, 0.55)
+      .setDepth(DEPTH.overlay - 1);
+    addCornerBrackets(this, GAME.WIDTH / 2 - 186, 179, 372, 226, 0x22d3ee, DEPTH.overlay - 1);
 
     this.add
       .text(GAME.WIDTH / 2, 132, 'PAUSED', {

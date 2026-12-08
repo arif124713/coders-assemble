@@ -12,6 +12,9 @@ export const PLAYER_ANIM = {
   jump: 'player-jump',
   fall: 'player-fall',
   hurt: 'player-hurt',
+  land: 'player-land',
+  patch: 'player-patch',
+  victory: 'player-victory',
 } as const;
 
 /**
@@ -39,6 +42,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private jumpCutDone = true;
   private invulnUntil = 0;
   private facing = 1;
+  private wasGrounded = true;
+  private prevVy = 0;
+  private landUntil = 0;
+  private patchUntil = 0;
+  private victoryUntil = 0;
 
   constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
     super(scene, x, y, spec.texture, spec.anims.idle[0] ?? 0);
@@ -115,9 +123,19 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.jumpCutDone = true;
     }
 
-    // --- animation -------------------------------------------------------
+    // --- animation (priority: patch action > landing > airborne > run/idle)
+    if (onGround && !this.wasGrounded && this.prevVy > 140) this.landUntil = time + 150;
+    this.wasGrounded = onGround;
+    this.prevVy = this.body.velocity.y;
+
     const vx = Math.abs(this.body.velocity.x);
-    if (!onGround) {
+    if (time < this.victoryUntil && this.scene.anims.exists(PLAYER_ANIM.victory)) {
+      this.play(PLAYER_ANIM.victory, true);
+    } else if (time < this.patchUntil && this.scene.anims.exists(PLAYER_ANIM.patch)) {
+      this.play(PLAYER_ANIM.patch, true);
+    } else if (time < this.landUntil && this.scene.anims.exists(PLAYER_ANIM.land)) {
+      this.play(PLAYER_ANIM.land, true);
+    } else if (!onGround) {
       this.play(this.body.velocity.y < 0 ? PLAYER_ANIM.jump : PLAYER_ANIM.fall, true);
     } else if (vx > 18) {
       this.play(PLAYER_ANIM.run, true);
@@ -127,6 +145,18 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     // --- invulnerability blink -------------------------------------------
     this.setAlpha(this.isInvulnerable(time) ? 0.45 + 0.25 * Math.sin(time / 55) : 1);
+  }
+
+  /** Patch interaction pose (~600ms reach toward the terminal). */
+  playPatch(time: number): void {
+    this.patchUntil = time + 600;
+    if (this.scene.anims.exists(PLAYER_ANIM.patch)) this.play(PLAYER_ANIM.patch, true);
+  }
+
+  /** Victory pose shown briefly when a level completes. */
+  victory(): void {
+    this.victoryUntil = this.scene.time.now + 900;
+    if (this.scene.anims.exists(PLAYER_ANIM.victory)) this.play(PLAYER_ANIM.victory, true);
   }
 
   /** A stomp bounce. Refills the jump so chaining feels good. */
@@ -201,6 +231,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.jumpCutDone = true;
     this.coyote = 0;
     this.buffer = 0;
+    this.landUntil = 0;
+    this.patchUntil = 0;
+    this.victoryUntil = 0;
+    this.wasGrounded = true;
+    this.prevVy = 0;
     this.play(PLAYER_ANIM.idle, true);
   }
 }

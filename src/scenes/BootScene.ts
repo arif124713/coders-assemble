@@ -68,10 +68,12 @@ export class PreloadScene extends Phaser.Scene {
 
     // Synthesized SFX/music (scripts/generate-audio.mjs). Playback is guarded
     // in src/core/sfx.ts, so deleting public/audio/ keeps the game playable.
-    for (const key of ['jump', 'coin', 'stomp', 'spring', 'hurt', 'key', 'terminal', 'victory']) {
+    for (const key of ['jump', 'coin', 'stomp', 'spring', 'hurt', 'key', 'terminal', 'victory', 'neural', 'patch', 'villain']) {
       this.load.audio(key, `audio/${key}.wav`);
     }
     this.load.audio('music', 'audio/music.wav');
+    this.load.audio('music-n1', 'audio/music-n1.wav');
+    this.load.audio('music-n2', 'audio/music-n2.wav');
   }
 
   create(): void {

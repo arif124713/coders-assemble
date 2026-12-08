@@ -128,4 +128,46 @@ function createNexusBackground(scene: Phaser.Scene, theme: Theme, widthPx: numbe
     glitch.fillStyle(rand() < 0.4 ? 0xa3e635 : 0xe879f9, 0.08 + rand() * 0.12);
     glitch.fillRect(x, y, width, rand() < 0.3 ? 2 : 1);
   }
+
+  // Rotating portal arc segment (drawn around its own origin so the tween
+  // spins it in place, slowly, without per-frame work).
+  const arc = scene.add
+    .graphics()
+    .setScrollFactor(0.12)
+    .setDepth(DEPTH.clouds)
+    .setPosition(GAME.WIDTH - 150, 112);
+  arc.lineStyle(3, theme.accent, 0.35);
+  arc.beginPath();
+  arc.arc(0, 0, 86, Math.PI * 0.1, Math.PI * 0.55);
+  arc.strokePath();
+  arc.lineStyle(2, 0xe879f9, 0.3);
+  arc.beginPath();
+  arc.arc(0, 0, 98, Math.PI * 1.2, Math.PI * 1.5);
+  arc.strokePath();
+  scene.tweens.add({
+    targets: arc,
+    rotation: Math.PI * 2,
+    duration: 16000,
+    repeat: -1,
+    ease: 'Linear',
+  });
+
+  // Floating data fragments (pooled, capped, gentle bobbing tweens).
+  for (let i = 0; i < 14; i++) {
+    const size = 3 + rand() * 6;
+    const color = rand() < 0.25 ? 0xe879f9 : theme.accent;
+    const frag = scene.add
+      .rectangle(rand() * glitchWidth, 60 + rand() * (GAME.HEIGHT - 160), size, size * 0.6, color, 0.35 + rand() * 0.3)
+      .setScrollFactor(0.3 + rand() * 0.25)
+      .setDepth(DEPTH.clouds);
+    scene.tweens.add({
+      targets: frag,
+      y: frag.y + (8 + rand() * 16),
+      alpha: 0.15,
+      duration: 1600 + rand() * 1800,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+  }
 }

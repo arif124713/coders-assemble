@@ -5,6 +5,7 @@ import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { TouchControls } from '@/ui/TouchControls';
+import { addCornerBrackets } from '@/ui/panel';
 
 /**
  * Heads-up display, running as a parallel scene above the game.
@@ -39,6 +40,11 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud - 1);
+
+    // Sci-fi corner brackets frame the HUD bar without covering gameplay.
+    addCornerBrackets(this, 6, 5, GAME.WIDTH - 12, 44, 0x22d3ee, DEPTH.hud - 1)
+      .setScrollFactor(0)
+      .setAlpha(0.55);
 
     this.add.image(30, 27, TEX.coin).setScrollFactor(0).setDepth(DEPTH.hud);
 

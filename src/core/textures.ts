@@ -36,11 +36,14 @@ export const TEX = {
   patchNodeOff: 'patch-node-off',
   patchNodeOn: 'patch-node-on',
   patchBridge: 'patch-bridge',
+  neuralAvatar: 'neural-avatar',
+  antagonist: 'antagonist',
 } as const;
 
-/** The hero sheet is 8 frames of 32×32, laid out left to right. */
+/** Hero sheet: 12 frames of 32×32 (0 idle, 1–4 run, 5 jump, 6 fall, 7 hurt,
+ * 8 land, 9 patch, 10 victory, 11 blink). Indices 0–7 match the starter. */
 export const HERO_FRAME_SIZE = 32;
-export const HERO_FRAME_COUNT = 8;
+export const HERO_FRAME_COUNT = 12;
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -645,10 +648,12 @@ function drawWalker(ctx: Ctx): void {
 
 function drawHero(ctx: Ctx): void {
   const ink = '#0d1526';
-  const body = '#2563eb';
-  const bodyDark = '#1e3a8a';
-  const scarf = '#22d3ee';
+  const body = '#22314f'; // dark futuristic jacket
+  const bodyDark = '#141d33';
+  const scarf = '#22d3ee'; // cyan tech trim / chest light
   const shoe = '#111827';
+  const skin = '#f2c29b';
+  const hair = '#2b2033';
 
   const drawFrame = (index: number) => {
     const ox = index * HERO_FRAME_SIZE;
@@ -657,7 +662,8 @@ function drawHero(ctx: Ctx): void {
 
     const isRun = index >= 1 && index <= 4;
     const phase = isRun ? index - 1 : 0;
-    const bob = isRun && phase % 2 === 1 ? 1 : 0;
+    let bob = isRun && phase % 2 === 1 ? 1 : 0;
+    if (index === 8) bob = 2; // land: crouched compression
     const hurt = index === 7;
 
     let footA = 26;
@@ -687,7 +693,20 @@ function drawHero(ctx: Ctx): void {
       footB = 25;
       offA = -8;
       offB = 4;
+    } else if (index === 8) {
+      // land: feet planted wide, knees bent
+      footA = 27;
+      footB = 27;
+      offA = -8;
+      offB = 4;
     }
+
+    // backpack with glowing cell (drawn behind the jacket, peeks at the back)
+    ctx.fillStyle = '#0e7490';
+    rounded(ctx, ox + 5, 11 + bob, 5, 12, 2);
+    ctx.fill();
+    ctx.fillStyle = '#67e8f9';
+    ctx.fillRect(ox + 6, 13 + bob, 3, 3);
 
     // shoes
     ctx.fillStyle = shoe;
@@ -710,6 +729,21 @@ function drawHero(ctx: Ctx): void {
     ctx.fill();
     ctx.fillRect(ox + 21, 18 + bob, 5, 3);
 
+    // jacket zipper + chest light (below the cyan trim stripe)
+    ctx.fillStyle = '#67e8f9';
+    ctx.fillRect(ox + 15, 20 + bob, 2, 6);
+    ctx.fillStyle = scarf;
+    ctx.fillRect(ox + 11, 21 + bob, 3, 2);
+
+    // face + swept hair over the top of the head area
+    ctx.fillStyle = skin;
+    rounded(ctx, ox + 11, 10 + bob, 12, 7, 3);
+    ctx.fill();
+    ctx.fillStyle = hair;
+    rounded(ctx, ox + 10, 6 + bob, 14, 6, 3);
+    ctx.fill();
+    ctx.fillRect(ox + 10, 10 + bob, 4, 4); // side sweep
+
     // eyes
     ctx.fillStyle = '#ffffff';
     circle(ctx, ox + 13, 12.5 + bob, 2.9);
@@ -728,6 +762,16 @@ function drawHero(ctx: Ctx): void {
         ctx.lineTo(ox + x - 1.6, 14.2 + bob);
         ctx.stroke();
       });
+    } else if (index === 11) {
+      // blink: closed-eye lines
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.4;
+      [13, 20].forEach((x) => {
+        ctx.beginPath();
+        ctx.moveTo(ox + x - 2, 13 + bob);
+        ctx.lineTo(ox + x + 2, 13 + bob);
+        ctx.stroke();
+      });
     } else {
       ctx.fillStyle = ink;
       circle(ctx, ox + 14, 13.2 + bob, 1.3);
@@ -736,16 +780,35 @@ function drawHero(ctx: Ctx): void {
       ctx.fill();
     }
 
-    // arms
+    // arms (+ glowing wrist device on the front arm)
     ctx.fillStyle = body;
     if (index === 5) {
       rounded(ctx, ox + 5, 10 + bob, 4, 8, 2);
       ctx.fill();
+    } else if (index === 9) {
+      // patch: front arm extended forward toward the terminal
+      rounded(ctx, ox + 5, 15 + bob, 4, 7, 2);
+      ctx.fill();
+      rounded(ctx, ox + 22, 15 + bob, 8, 3, 1);
+      ctx.fill();
+      ctx.fillStyle = '#67e8f9';
+      circle(ctx, ox + 29, 16.5 + bob, 1.8);
+      ctx.fill();
+    } else if (index === 10) {
+      // victory: front arm raised
+      rounded(ctx, ox + 5, 15 + bob, 4, 7, 2);
+      ctx.fill();
+      rounded(ctx, ox + 23, 7 + bob, 4, 10, 2);
+      ctx.fill();
+      ctx.fillStyle = '#67e8f9';
+      ctx.fillRect(ox + 24, 6 + bob, 2, 2);
     } else {
       rounded(ctx, ox + 5, 15 + bob, 4, 7, 2);
       ctx.fill();
       rounded(ctx, ox + 23, 15 + bob, 4, 7, 2);
       ctx.fill();
+      ctx.fillStyle = '#67e8f9';
+      ctx.fillRect(ox + 24, 20 + bob, 3, 3); // wrist-comp screen
     }
 
     // outline
@@ -758,6 +821,81 @@ function drawHero(ctx: Ctx): void {
   };
 
   for (let i = 0; i < HERO_FRAME_COUNT; i++) drawFrame(i);
+}
+
+/** NEURAL portrait: abstract holographic AI face in cyan scan rings. */
+function drawNeuralAvatar(ctx: Ctx): void {
+  const cx = 48;
+  const cy = 48;
+  ctx.clearRect(0, 0, 96, 96);
+  // outer scanning rings
+  ctx.strokeStyle = 'rgba(34,211,238,0.9)';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(cx, cy, 38, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(34,211,238,0.45)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(cx, cy, 45, Math.PI * 0.15, Math.PI * 0.8); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, 45, Math.PI * 1.15, Math.PI * 1.8); ctx.stroke();
+  // face core
+  const grad = ctx.createRadialGradient(cx, cy - 6, 4, cx, cy, 30);
+  grad.addColorStop(0, 'rgba(165,243,252,0.95)');
+  grad.addColorStop(0.6, 'rgba(34,211,238,0.55)');
+  grad.addColorStop(1, 'rgba(34,211,238,0.08)');
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.arc(cx, cy, 27, 0, Math.PI * 2); ctx.fill();
+  // calm eyes + small mouth arc (friendly, abstract)
+  ctx.strokeStyle = '#06202b';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(cx - 10, cy - 4, 4, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx + 10, cy - 4, 4, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy + 6, 7, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+  // scan lines + a single magenta glitch tick
+  ctx.fillStyle = 'rgba(6,32,43,0.35)';
+  for (let y = cy - 20; y <= cy + 20; y += 8) ctx.fillRect(cx - 26, y, 52, 1);
+  ctx.fillStyle = 'rgba(232,121,249,0.85)';
+  ctx.fillRect(cx + 18, cy - 30, 12, 3);
+  ctx.fillRect(cx - 34, cy + 12, 9, 2);
+}
+
+/** Original antagonist hologram: armored silhouette, violet/green energy. */
+function drawAntagonist(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 128, 192);
+  const cx = 64;
+  // shoulders / torso armor
+  ctx.fillStyle = '#1b2432';
+  ctx.beginPath();
+  ctx.moveTo(cx - 44, 192); ctx.lineTo(cx - 38, 104); ctx.lineTo(cx - 16, 84);
+  ctx.lineTo(cx + 16, 84); ctx.lineTo(cx + 38, 104); ctx.lineTo(cx + 44, 192);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#2a3648';
+  ctx.beginPath();
+  ctx.moveTo(cx - 34, 192); ctx.lineTo(cx - 28, 112); ctx.lineTo(cx - 10, 96);
+  ctx.lineTo(cx + 10, 96); ctx.lineTo(cx + 28, 112); ctx.lineTo(cx + 34, 192);
+  ctx.closePath(); ctx.fill();
+  // helmet: smooth oval dome distinct from any franchise design
+  ctx.fillStyle = '#232f42';
+  ctx.beginPath(); ctx.ellipse(cx, 52, 30, 42, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#31415a';
+  ctx.beginPath(); ctx.ellipse(cx - 4, 44, 20, 30, 0, 0, Math.PI * 2); ctx.fill();
+  // glowing vertical-split eye slit (violet)
+  ctx.fillStyle = '#a78bfa';
+  ctx.fillRect(cx - 2, 44, 4, 22);
+  ctx.fillStyle = 'rgba(167,139,250,0.35)';
+  ctx.fillRect(cx - 5, 44, 2, 22);
+  ctx.fillRect(cx + 3, 44, 2, 22);
+  // chest energy core (toxic green)
+  ctx.fillStyle = '#65a30d';
+  ctx.beginPath(); ctx.arc(cx, 138, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#bef264';
+  ctx.beginPath(); ctx.arc(cx, 138, 5, 0, Math.PI * 2); ctx.fill();
+  // energy cracks running from the core
+  ctx.strokeStyle = 'rgba(163,230,53,0.7)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx, 149); ctx.lineTo(cx - 14, 168); ctx.lineTo(cx - 8, 182); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx, 149); ctx.lineTo(cx + 16, 166); ctx.lineTo(cx + 10, 180); ctx.stroke();
+  // hologram scanlines
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  for (let y = 8; y < 192; y += 6) ctx.fillRect(cx - 46, y, 92, 1);
 }
 
 /* ------------------------------------------------------------------- entry */
@@ -782,6 +920,8 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.key, 24, 24, drawKey);
   makeCanvas(scene, TEX.goal, 32, 96, drawGoal);
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);
+  makeCanvas(scene, TEX.neuralAvatar, 96, 96, drawNeuralAvatar);
+  makeCanvas(scene, TEX.antagonist, 128, 192, drawAntagonist);
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);
