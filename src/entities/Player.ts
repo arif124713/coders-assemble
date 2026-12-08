@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
-import { playSfx } from '@/core/sfx';
+import { playSfx, reducedMotionEnabled } from '@/core/sfx';
 import { TUNING } from '@/config/physics';
 import { input } from '@/systems/InputManager';
 import { approach } from '@/utils/math';
@@ -143,8 +143,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.play(PLAYER_ANIM.idle, true);
     }
 
-    // --- invulnerability blink -------------------------------------------
-    this.setAlpha(this.isInvulnerable(time) ? 0.45 + 0.25 * Math.sin(time / 55) : 1);
+    // --- invulnerability blink (static half-alpha under reduced motion) --
+    this.setAlpha(
+      this.isInvulnerable(time)
+        ? reducedMotionEnabled()
+          ? 0.65
+          : 0.45 + 0.25 * Math.sin(time / 55)
+        : 1,
+    );
   }
 
   /** Patch interaction pose (~600ms reach toward the terminal). */
@@ -207,10 +213,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.body.setAllowGravity(true);
     this.play(PLAYER_ANIM.hurt, true);
     this.setTint(0xff6b6b);
+    // Death: fade only under reduced motion (no upward pop-out motion).
     this.scene.tweens.add({
       targets: this,
       alpha: 0,
-      y: this.y - 48,
+      ...(reducedMotionEnabled() ? {} : { y: this.y - 48 }),
       duration: 550,
       delay: 120,
     });

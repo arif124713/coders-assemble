@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { reducedMotionEnabled, trackAmbientTween } from '@/core/sfx';
 import { TEX } from '@/core/textures';
 
 /**
@@ -15,6 +16,8 @@ export class NeuralDialogue {
   bodyText?: Phaser.GameObjects.Text;
 
   private container?: Phaser.GameObjects.Container;
+  private portrait?: Phaser.GameObjects.Image;
+  private portraitTween?: Phaser.Tweens.Tween;
   private typer?: Phaser.Time.TimerEvent;
   private hideTimer?: Phaser.Time.TimerEvent;
   private token = 0;
@@ -44,15 +47,21 @@ export class NeuralDialogue {
         .setDisplaySize(48, 48);
       // Expression state: warm tint for alerts/completions, calm cyan default.
       portrait.setTint(tone === 'warm' ? 0xffd9a0 : 0xffffff);
+      this.portrait = portrait;
       children.push(portrait);
-      this.scene.tweens.add({
-        targets: portrait,
-        alpha: { from: 0.75, to: 1 },
-        duration: 700,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut',
-      });
+      if (!reducedMotionEnabled()) {
+        this.portraitTween = trackAmbientTween(
+          this.scene,
+          this.scene.tweens.add({
+            targets: portrait,
+            alpha: { from: 0.75, to: 1 },
+            duration: 700,
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.easeInOut',
+          }),
+        );
+      }
     }
 
     const nameText = this.scene.add
@@ -84,13 +93,17 @@ export class NeuralDialogue {
       .setAlpha(0)
       .add(children);
     this.container = container;
-    this.scene.tweens.add({
-      targets: container,
-      alpha: 1,
-      y: y - 6,
-      duration: 160,
-      ease: 'Quad.easeOut',
-    });
+    if (reducedMotionEnabled()) {
+      container.setAlpha(1).setY(y - 6);
+    } else {
+      this.scene.tweens.add({
+        targets: container,
+        alpha: 1,
+        y: y - 6,
+        duration: 160,
+        ease: 'Quad.easeOut',
+      });
+    }
 
     // Typewriter reveal of the (already-trusted, clamped) plain-text line.
     let shown = 0;
@@ -122,7 +135,20 @@ export class NeuralDialogue {
 
   destroy(keepToken = false): void {
     this.typer?.remove(false);
+    this.typer = undefined;
     this.hideTimer?.remove(false);
+    this.hideTimer = undefined;
+    // Explicitly stop every tween this panel owns before destroying it, so
+    // no timer/tween can fire into a replaced or restarted scene.
+    this.portraitTween?.remove();
+    this.portraitTween = undefined;
+    try {
+      if (this.portrait) this.scene.tweens.killTweensOf(this.portrait);
+      if (this.container) this.scene.tweens.killTweensOf(this.container);
+    } catch {
+      // Scene already torn down — display objects are gone anyway.
+    }
+    this.portrait = undefined;
     this.container?.destroy(true);
     this.container = undefined;
     this.bodyText = undefined;

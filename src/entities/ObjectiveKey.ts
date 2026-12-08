@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
+import { reducedMotionEnabled, trackAmbientTween } from '@/core/sfx';
 import { TEX } from '@/core/textures';
 import type { GameScene } from '@/scenes/GameScene';
 import type { ObjectiveKeyId } from '@/types';
@@ -37,23 +38,31 @@ export class ObjectiveKey extends Phaser.Physics.Arcade.Image {
 
     scene.groups.keys.add(this);
 
-    scene.tweens.add({
-      targets: this,
-      y: y - 4,
-      duration: 800,
-      delay: Math.random() * 400,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
-    scene.tweens.add({
-      targets: this,
-      scaleX: 0.72,
-      duration: 650,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
+    if (!reducedMotionEnabled()) {
+      trackAmbientTween(
+        scene,
+        scene.tweens.add({
+          targets: this,
+          y: y - 4,
+          duration: 800,
+          delay: Math.random() * 400,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        }),
+      );
+      trackAmbientTween(
+        scene,
+        scene.tweens.add({
+          targets: this,
+          scaleX: 0.72,
+          duration: 650,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        }),
+      );
+    }
   }
 
   collect(): boolean {

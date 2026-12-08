@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
-import { playSfx } from '@/core/sfx';
+import { playSfx, reducedMotionEnabled } from '@/core/sfx';
 import { TEX } from '@/core/textures';
 
 interface IntroLine {
@@ -83,14 +83,16 @@ export class IntroScene extends Phaser.Scene {
       constellation.fillStyle(0x67e8f9, 0.8);
       constellation.fillCircle(n.x, n.y, 2.5);
     }
-    this.tweens.add({
-      targets: constellation,
-      alpha: 0.55,
-      duration: 2600,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
+    if (!reducedMotionEnabled()) {
+      this.tweens.add({
+        targets: constellation,
+        alpha: 0.55,
+        duration: 2600,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
 
     // Antagonist hologram (fades in for the DOOM lines) + NEURAL avatar mark.
     const antagonist = this.add
@@ -168,19 +170,21 @@ export class IntroScene extends Phaser.Scene {
       this.time.delayedCall(350 + i * 620, () => {
         if (this.runId !== run || this.done) return;
         text.setAlpha(1);
-        if (i === 6) this.cameras.main.flash(140, 255, 90, 90); // integrity failure
+        if (i === 6 && !reducedMotionEnabled()) this.cameras.main.flash(140, 255, 90, 90); // integrity failure
         if (i === 8) {
           // Antagonist hologram arrives with a glitch sting.
           playSfx(this, 'villain', { volume: 0.5 });
           this.tweens.add({ targets: antagonist, alpha: 0.85, duration: 500 });
-          this.tweens.add({
-            targets: antagonist,
-            x: antagonist.x + 3,
-            duration: 70,
-            yoyo: true,
-            repeat: 9,
-            ease: 'Stepped',
-          });
+          if (!reducedMotionEnabled()) {
+            this.tweens.add({
+              targets: antagonist,
+              x: antagonist.x + 3,
+              duration: 70,
+              yoyo: true,
+              repeat: 9,
+              ease: 'Stepped',
+            });
+          }
         }
         if (i === 12) this.tweens.add({ targets: antagonist, alpha: 0, duration: 500 });
       });

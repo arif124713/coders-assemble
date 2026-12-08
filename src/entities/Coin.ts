@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
+import { reducedMotionEnabled, trackAmbientTween } from '@/core/sfx';
 import { TEX } from '@/core/textures';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -28,15 +29,20 @@ export class Coin extends Phaser.Physics.Arcade.Image {
     scene.groups.coins.add(this);
 
     // A tiny per-coin offset keeps a row of coins from bobbing in lockstep.
-    scene.tweens.add({
-      targets: this,
-      y: y - 4,
-      duration: 700,
-      delay: Math.random() * 400,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
+    if (!reducedMotionEnabled()) {
+      trackAmbientTween(
+        scene,
+        scene.tweens.add({
+          targets: this,
+          y: y - 4,
+          duration: 700,
+          delay: Math.random() * 400,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        }),
+      );
+    }
   }
 
   collect(): boolean {

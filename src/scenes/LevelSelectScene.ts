@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GAME, SCENES } from '@/config/game';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
+import { reducedMotionEnabled } from '@/core/sfx';
 import { WORLDS } from '@/levels/worlds';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
@@ -195,7 +196,7 @@ export class LevelSelectScene extends Phaser.Scene {
     if (!card) return;
 
     if (card.locked) {
-      this.cameras.main.shake(120, 0.004);
+      if (!reducedMotionEnabled()) this.cameras.main.shake(120, 0.004);
       return;
     }
 

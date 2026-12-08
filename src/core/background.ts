@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
-import { reducedMotionEnabled } from '@/core/sfx';
+import { reducedMotionEnabled, trackAmbientTween } from '@/core/sfx';
 import { seededRandom } from '@/utils/math';
 import type { Theme } from '@/types';
 
@@ -61,6 +61,15 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
 function createNexusBackground(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
   const rand = seededRandom(31);
   const calm = reducedMotionEnabled(); // reduced-motion: static dressing, no pulses
+  // Fresh ambient list per backdrop: stale tweens from prior scenes are
+  // dropped instead of accumulating in the shared registry.
+  try {
+    scene.registry.set('decodify.ambientTweens', []);
+  } catch {
+    // Registry unavailable — tracking is best-effort.
+  }
+  const addAmbient = (cfg: Phaser.Types.Tweens.TweenBuilderConfig): Phaser.Tweens.Tween =>
+    trackAmbientTween(scene, scene.tweens.add(cfg));
 
   // Star/data motes.
   const starWidth = widthPx * 0.12 + GAME.WIDTH;
@@ -130,7 +139,7 @@ function createNexusBackground(scene: Phaser.Scene, theme: Theme, widthPx: numbe
           rand() < 0.4 ? 0xe879f9 : theme.accent, 0.5)
         .setScrollFactor(0.3)
         .setDepth(DEPTH.clouds);
-      if (!calm) scene.tweens.add({
+      if (!calm) addAmbient({
         targets: stream,
         y: stream.y - 46,
         alpha: 0.2,
@@ -150,7 +159,7 @@ function createNexusBackground(scene: Phaser.Scene, theme: Theme, widthPx: numbe
       beacons.lineStyle(2, 0x16263f, 0.9);
       beacons.lineBetween(bx, 122, bx, 168);
     }
-    if (!calm) scene.tweens.add({
+    if (!calm) addAmbient({
       targets: beacons,
       alpha: 0.35,
       duration: 1200,
@@ -186,7 +195,7 @@ function createNexusBackground(scene: Phaser.Scene, theme: Theme, widthPx: numbe
   arc.beginPath();
   arc.arc(0, 0, 98, Math.PI * 1.2, Math.PI * 1.5);
   arc.strokePath();
-  if (!calm) scene.tweens.add({
+  if (!calm) addAmbient({
     targets: arc,
     rotation: Math.PI * 2,
     duration: 16000,
@@ -202,7 +211,7 @@ function createNexusBackground(scene: Phaser.Scene, theme: Theme, widthPx: numbe
       .rectangle(rand() * glitchWidth, 60 + rand() * (GAME.HEIGHT - 160), size, size * 0.6, color, 0.35 + rand() * 0.3)
       .setScrollFactor(0.3 + rand() * 0.25)
       .setDepth(DEPTH.clouds);
-    if (!calm) scene.tweens.add({
+    if (!calm) addAmbient({
       targets: frag,
       y: frag.y + (8 + rand() * 16),
       alpha: 0.15,

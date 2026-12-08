@@ -367,3 +367,95 @@ test('small viewport keeps the canvas fitted and the game playable', async ({ pa
   expect(await activeScenes(page)).toContain('LevelSelect');
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('NEURAL dialogue replacement leaves exactly one panel', async ({ page }) => {
+  const errors = collectErrors(page);
+  await bootToTitle(page);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(
+    () => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      return game.scene.isActive('Game') && game.scene.getScene('Game')?.levelDef?.id === 'nexus-01';
+    },
+    null,
+    { timeout: 10000 },
+  );
+
+  const toNeural = (away: boolean) =>
+    page.evaluate((awayFromNpc) => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      const scene = game.scene.getScene('Game');
+      const npc = scene.groups.npcs.getChildren().find((n: any) => n.npcName === 'NEURAL');
+      if (awayFromNpc) scene.player.body.reset(80, scene.player.y);
+      else scene.player.body.reset(npc.x, npc.y - 10);
+    }, away);
+
+  await toNeural(false);
+  await page.waitForTimeout(1800); // talk cooldown elapses near NPC
+  await toNeural(true);
+  await page.waitForTimeout(1600);
+  await toNeural(false);
+  await page.waitForTimeout(900);
+
+  const state = await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const scene = game.scene.getScene('Game');
+    const npc = scene.groups.npcs.getChildren().find((n: any) => n.npcName === 'NEURAL');
+    const containers = scene.children.list.filter((o: any) => o.type === 'Container');
+    return {
+      containers: containers.length,
+      hasPanel: Boolean(npc.dialogue?.bodyText),
+      emitterActive: Boolean(scene.burstEmitter?.active),
+    };
+  });
+  expect(state.containers).toBeLessThanOrEqual(1);
+  expect(state.hasPanel).toBe(true);
+  expect(state.emitterActive).toBe(true);
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('reduced motion toggled in pause calms ambient tweens on resume', async ({ page }) => {
+  const errors = collectErrors(page);
+  await bootToTitle(page);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(
+    () => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      return game.scene.isActive('Game') && game.scene.getScene('Game')?.levelDef?.id === 'nexus-01';
+    },
+    null,
+    { timeout: 10000 },
+  );
+  await page.waitForTimeout(800);
+
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(600);
+  expect(await activeScenes(page)).toContain('Pause');
+
+  const box = await page.locator('canvas').boundingBox();
+  await page.mouse.click(box!.x + (box!.width * 480) / 960, box!.y + (box!.height * 412) / 540);
+  await page.waitForTimeout(400);
+  const stored = await page.evaluate(() => localStorage.getItem('decodify.reduced-motion.v1'));
+  expect(stored).toBe('1');
+
+  await page.keyboard.press('Escape'); // resume applies the setting
+  await page.waitForTimeout(600);
+  expect(await activeScenes(page)).toContain('Game');
+
+  const calmed = await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const list = game.registry.get('decodify.ambientTweens') as any[] | undefined;
+    if (!Array.isArray(list) || list.length === 0) return false;
+    return list.every((t) => (typeof t.isPlaying === 'function' ? !t.isPlaying() : !t.isPlaying));
+  });
+  expect(calmed).toBe(true);
+  expect(errors, errors.join('\n')).toEqual([]);
+});

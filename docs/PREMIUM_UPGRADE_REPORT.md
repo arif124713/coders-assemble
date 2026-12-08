@@ -94,3 +94,109 @@ size warning from Vite is the pre-existing Phaser bundle notice only.
 Code pushed to `main` on GitHub (`arif124713/coders-assemble`); a local
 dev server continues to run at `http://localhost:8000` for immediate
 play. No production deployment was changed by this pass.
+
+---
+
+## Corrective audit addendum (baseline `184242bcb04215a406367c8f6657175b6ed3a26b`)
+
+Final commit: HEAD of `main` containing this addendum (see `git log`).
+
+### 1. Music crossfade — fixed and tested
+
+`startMusic` no longer starts the new track during the fade. New state
+machine in `src/core/sfx.ts`: fade old (guarded manual `setVolume` ramp —
+tweening a Phaser sound's `volume` property throws after destroy,
+caught by the new E2E) → stop/destroy old → start latest pending track.
+Rapid switches coalesce (latest wins, stale completions idle), a 500 ms
+timer backup completes transitions whose scene/tweens died mid-fade, and
+`musicDebugState()` exposes the state. Unit tests
+(`tests/unit/musicTransition.test.ts`, 5 tests, fake sound scene):
+A→B ordering, rapid A→B→C→D coalescing (C never created), same-track
+no-op, missing-loop fallback, backup completion. All pass.
+
+### 2. Reduced motion — completed
+
+Audited every shake/flash/zoom/looping tween in `src/`. Now guarded:
+locked-terminal shake, stomp shake, death shake, LevelSelect locked
+shake, Intro flash + hologram jitter + constellation pulse, Ending
+zooms, Title hero bob/run (static idle instead), Player invulnerability
+blink (static alpha) and death pop (fade only), Checkpoint/PatchNode
+activation tweens, Coin/Key/Goal/PatchNode pulses, background ambient
+tweens. Toggling in Pause takes effect on resume: tracked ambient
+tweens are stopped via the registry (`calmAmbientTweens`) and Patch
+Node pulses via `setCalm`; trigger-time effects re-check the preference
+every use. Essential feedback (color/text/state) is preserved. New E2E:
+toggle ON in Pause → resume → all registered ambient tweens stopped.
+
+### 3. Particle lifecycle — audited
+
+Pooled emitter: one per attempt, field cleared on scene shutdown
+(explicit `destroy()` in the shutdown handler, previously implicit via
+display-list teardown). Fallback one-off emitter only exists if the pool
+is inactive and self-destroys after 700 ms (scene-timer callbacks are
+removed on shutdown; the emitter is display-list owned regardless).
+No unbounded creation: bursts reuse the pool (asserted in the dialogue
+E2E via `burstEmitter.active`).
+
+### 4. NEURAL lifecycle — hardened
+
+`NeuralDialogue.destroy()` now explicitly removes the portrait pulse
+tween and kills container/portrait tweens before destroying objects;
+`show()` replacement destroys the prior panel first (timers, tweens,
+portrait). GameScene async NEURAL replies carry an attempt token
+(`runToken`) — replies from destroyed/restarted attempts are dropped
+in all three events. New E2E: repeated talk/away/talk leaves exactly
+one dialogue container.
+
+### 5. Keyboard-only playthrough — NOT VERIFIED
+
+A real-input bot (keyboard events only, zero position writes) played
+`nexus-01` from the title screen on the dev server: it walked the
+tutorial, naturally activated the relay Patch Node with `E`, collected
+coins, reached `x≈927`, died 3 times in later platforming (Data
+Block/spring precision), and ended on the functional Game Over screen
+(no softlock, no console errors). It did **not** complete either level,
+so a full keyboard-only campaign playthrough is explicitly
+**NOT VERIFIED**. Automated objective tests still teleport.
+
+Manual checklist for a human verifier:
+
+1. Title → click START → Level Select → `nexus-01` → skip Intro (Enter).
+2. Walk/jump the tutorial ledges; bump NEURAL (panel + typed line).
+3. At the red Patch Node press `E`; cross the repaired bridge.
+4. Ride the moving Data Block; use the Turbo spring on the far platform.
+5. Collect Access (ledge above 2nd NEURAL), Override (spring ledge),
+   Root (final-section ledge; NEURAL hints if missed). At 3/3 expect
+   the Corruption Surge toast/glitch — control must remain responsive.
+6. Touch the Campus Relay → Result → Next.
+7. `nexus-02`: patch the relay bridge (`E`), spring to the packet
+   stream, take the upper one-way route, touch Safe Commit (fall once
+   and confirm respawn there with bridges intact), ride the moving
+   platform, patch the core bridge, reach the Doom Core terminal.
+8. Ending: Enter through stages (or wait) → Result. Spot-check Pause →
+   Reduced motion ON, resume, confirm a locked-terminal shake no longer
+   moves the camera but the toast still shows; toggle OFF again.
+
+### 6. Final regression (actually run)
+
+| Command | Result |
+| --- | --- |
+| `npm run validate` | exit 0 — 4 levels valid, 0 warnings |
+| `npm run typecheck` | exit 0 |
+| `npm run test` | exit 0 — **39/39** (34 prior + 5 music-transition) |
+| `npm run build` | exit 0 |
+| `npm run check` | exit 0 — PASS (identity, secret scan, validate, typecheck, tests, build) |
+| `npm run test:e2e` | exit 0 — **11/11** (incl. surge, missing-audio, small viewport, dialogue replacement, reduced-motion calm-on-resume) |
+| Headed live run `:8000` (prior pass, still valid code paths) | live NEURAL lines `source:"llm"`, offline fallback verified earlier |
+
+Physical touch-device testing: **NOT VERIFIED** (no device; touch layout
+code unchanged, 800×450 fit tested). Missing-audio boot: covered by E2E
+(all `.wav` requests aborted → game boots and plays). No browser console
+errors in the final E2E run.
+
+### Remaining defects
+
+None known-critical. Open items unchanged: demo video (manual),
+production Vercel env var, external premium art (prompts ready; Canvas
+fallbacks integrated — `ASSET_STATUS.md` remains honest), full
+keyboard-only playthrough (checklist above).

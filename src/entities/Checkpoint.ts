@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { reducedMotionEnabled } from '@/core/sfx';
 import { TEX } from '@/core/textures';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -49,20 +50,22 @@ export class Checkpoint extends Phaser.Physics.Arcade.Image {
     this.activated = true;
     this.setTexture(TEX.terminalUnlocked);
     this.label.setColor('#7ef2d0');
-    this.scene.tweens.add({
-      targets: this,
-      scaleX: 1.08,
-      scaleY: 0.94,
-      duration: 100,
-      yoyo: true,
-      ease: 'Quad.easeOut',
-    });
-    this.scene.tweens.add({
-      targets: this,
-      alpha: { from: 0.65, to: 1 },
-      duration: 260,
-      ease: 'Quad.easeOut',
-    });
+    if (!reducedMotionEnabled()) {
+      this.scene.tweens.add({
+        targets: this,
+        scaleX: 1.08,
+        scaleY: 0.94,
+        duration: 100,
+        yoyo: true,
+        ease: 'Quad.easeOut',
+      });
+      this.scene.tweens.add({
+        targets: this,
+        alpha: { from: 0.65, to: 1 },
+        duration: 260,
+        ease: 'Quad.easeOut',
+      });
+    }
     return true;
   }
 }

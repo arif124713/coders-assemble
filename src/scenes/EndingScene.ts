@@ -138,21 +138,23 @@ export class EndingScene extends Phaser.Scene {
         playSfx(this, 'villain', { volume: 0.5 });
         holo.setAlpha(0).setX(GAME.WIDTH - 132);
         this.tweens.add({ targets: holo, alpha: 0.9, duration: 600 });
-        this.tweens.add({
-          targets: holo,
-          x: holo.x + 4,
-          duration: 80,
-          yoyo: true,
-          repeat: 12,
-          ease: 'Stepped',
-        });
-        this.cameras.main.zoomTo(1.12, 1000);
+        if (!reducedMotionEnabled()) {
+          this.tweens.add({
+            targets: holo,
+            x: holo.x + 4,
+            duration: 80,
+            yoyo: true,
+            repeat: 12,
+            ease: 'Stepped',
+          });
+          this.cameras.main.zoomTo(1.12, 1000);
+        }
       } else if (index === 1) {
         this.tweens.add({ targets: holo, alpha: 0.35, duration: 500 });
       } else if (index === 2) {
         this.tweens.add({ targets: holo, alpha: 0, duration: 350 });
-        this.cameras.main.zoomTo(1, 800);
         if (!reducedMotionEnabled()) {
+          this.cameras.main.zoomTo(1, 800);
           this.cameras.main.flash(180, 126, 242, 208);
           this.cameras.main.shake(140, 0.004);
         }

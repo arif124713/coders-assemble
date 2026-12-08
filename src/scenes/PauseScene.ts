@@ -2,7 +2,9 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { Button } from '@/ui/Button';
 import { addCornerBrackets } from '@/ui/panel';
-import { reducedMotionEnabled, setReducedMotion } from '@/core/sfx';
+import { calmAmbientTweens, reducedMotionEnabled, setReducedMotion } from '@/core/sfx';
+import type { PatchNode } from '@/entities/PatchNode';
+import type { GameScene } from '@/scenes/GameScene';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 
@@ -88,6 +90,20 @@ export class PauseScene extends Phaser.Scene {
   }
 
   private resume(): void {
+    // Apply the Reduced Motion toggle to the live level on resume: calm
+    // every tracked ambient tween and Patch Node pulse when ON (and
+    // restore node pulses when turned back OFF). Trigger-time effects
+    // (shakes/flashes) re-check the preference on every use.
+    try {
+      const game = this.scene.get(SCENES.GAME) as GameScene;
+      const calm = reducedMotionEnabled();
+      if (calm) calmAmbientTweens(game);
+      game.groups?.patchNodes
+        ?.getChildren()
+        .forEach((n) => (n as PatchNode).setCalm(calm));
+    } catch {
+      // Game scene may already be gone — resume attempt below still applies.
+    }
     this.scene.resume(SCENES.GAME);
     this.scene.stop();
   }

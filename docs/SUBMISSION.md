@@ -129,10 +129,10 @@ Run on 2026-12-08 from `_starter_audit`:
 | --- | --- |
 | `npm run validate` | **PASS** — 4 levels valid, 0 warnings |
 | `npm run typecheck` | **PASS** — exit 0 |
-| `npm run test` | **PASS** — 34/34 unit tests across 5 files |
+| `npm run test` | **PASS** — 39/39 unit tests across 6 files (incl. music-transition state machine) |
 | `npm run build` | **PASS** — production bundle written to `dist/` |
 | `npm run check` | **PASS** — identity, secret scan, validate, typecheck, tests and build all passed |
-| `npm run test:e2e` | **PASS** — 9/9 Playwright tests (boot, movement, pause/resume/restart, Safe Commit checkpoint respawn, starter unlock, campaign, corruption-surge state, missing-audio boot, small-viewport fit) |
+| `npm run test:e2e` | **PASS** — 11/11 Playwright tests (boot, movement, pause/resume/restart, Safe Commit checkpoint respawn, starter unlock, campaign, corruption-surge state, missing-audio boot, small-viewport fit, NEURAL dialogue replacement, reduced-motion calm-on-resume) |
 | Live browser vs `npm run dev` (manual script, port 4318) | **PASS** — 19/19 checks: START-button click path, `U`, Mira intro text, keyboard move/jump, live `source:'llm'` NEURAL for all 3 events incl. the speech bubble, both Patch Nodes, checkpoint activation, Ending, 9 WAV files loaded, 0 PNG requests, no page errors |
 | Live offline fallback (same browser, `/api/neural` aborted) | **PASS** — NEURAL kept its authored first line and the player kept moving with zero page errors |
 | Cinematic live run vs dev server on `:8000` (headed Chromium) | **PASS** — 14/14 checks after fixing one bug it caught: Ending `zoomTo` argument order (zoom became 1000×/black screen) corrected to this Phaser version's `zoomTo(zoom, duration)` signature and re-verified (hologram alpha 0.9, zoom 1.12 → 1). Intro hologram, NEURAL typewriter panel, patch sweep, checkpoint, pause brackets and all 14 WAVs verified; screenshots in `test-results/cine-*.png` (local only) |

@@ -68,6 +68,8 @@ export class GameScene extends Phaser.Scene {
   private burstEmitter?: Phaser.GameObjects.Particles.ParticleEmitter;
   /** Corrupted Reality Surge mid-game beat (nexus-01, at 3/3 keys). */
   surgePlayed = false;
+  /** Attempt token: stale async NEURAL replies from a prior attempt are dropped. */
+  private runToken = 0;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -90,6 +92,7 @@ export class GameScene extends Phaser.Scene {
     this.nearPatchNode = undefined;
     this.respawnPoint = undefined;
     this.surgePlayed = false;
+    this.runToken += 1;
     this.platformPrev.clear();
     gameState.startLevel(def.id);
     input.clearTransient();
@@ -164,6 +167,14 @@ export class GameScene extends Phaser.Scene {
       } catch {
         // Scene is going away anyway.
       }
+      // Pooled emitter is owned by this attempt — destroy it explicitly so
+      // no stale reference or particle work survives the restart.
+      try {
+        this.burstEmitter?.destroy();
+      } catch {
+        // Already gone with the display list.
+      }
+      this.burstEmitter = undefined;
       this.scene.stop(SCENES.HUD);
       this.tuning?.destroy();
       this.tuning = undefined;
@@ -378,12 +389,14 @@ export class GameScene extends Phaser.Scene {
       .getChildren()
       .find((n) => (n as Npc).npcName === 'NEURAL') as Npc | undefined;
     if (!npc) return;
+    const token = this.runToken;
     void getNeuralLine('level_start', {
       section: this.neuralSection(),
       keysCollected: [],
       keysRequired: required,
     }).then((line) => {
-      if (line && npc.active) {
+      // Drop replies from a destroyed/restarted attempt.
+      if (line && npc.active && token === this.runToken) {
         // Keep the authored tutorial lines after the generated greeting.
         npc.prependLine(line);
       }
@@ -393,24 +406,26 @@ export class GameScene extends Phaser.Scene {
   private neuralOnKeyCollected(): void {
     const required = this.levelDef.keysRequired ?? 0;
     if (required === 0) return;
+    const token = this.runToken;
     void getNeuralLine('key_collected', {
       section: this.neuralSection(),
       keysCollected: [...gameState.keys],
       keysRequired: required,
     }).then((line) => {
-      if (line && !this.finished) bus.emit('toast', { text: line });
+      if (line && token === this.runToken && !this.finished) bus.emit('toast', { text: line });
     });
   }
 
   private neuralOnTerminalLocked(): void {
     const required = this.levelDef.keysRequired ?? 0;
     if (required === 0) return;
+    const token = this.runToken;
     void getNeuralLine('terminal_locked', {
       section: this.neuralSection(),
       keysCollected: [...gameState.keys],
       keysRequired: required,
     }).then((line) => {
-      if (line && !this.finished) bus.emit('toast', { text: line });
+      if (line && token === this.runToken && !this.finished) bus.emit('toast', { text: line });
     });
   }
 
@@ -418,7 +433,7 @@ export class GameScene extends Phaser.Scene {
     const now = this.time.now;
     if (now - this.lastLockedAt < 1600) return;
     this.lastLockedAt = now;
-    this.cameras.main.shake(90, 0.004);
+    if (!reducedMotionEnabled()) this.cameras.main.shake(90, 0.004);
     this.level.goal?.setUnlocked(false);
     bus.emit('toast', {
       text: `SECURITY LOCKED — ${gameState.keys.length}/${required} KEYS REQUIRED`,
@@ -445,7 +460,7 @@ export class GameScene extends Phaser.Scene {
       player.bounce();
       gameState.addScore(enemy.points);
       this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
-      this.cameras.main.shake(70, 0.0035);
+      if (!reducedMotionEnabled()) this.cameras.main.shake(70, 0.0035);
       return;
     }
 
@@ -580,7 +595,7 @@ export class GameScene extends Phaser.Scene {
 
     this.player.kill();
     const alive = gameState.loseLife();
-    this.cameras.main.shake(140, 0.009);
+    if (!reducedMotionEnabled()) this.cameras.main.shake(140, 0.009);
 
     this.time.delayedCall(780, () => {
       if (!alive) {

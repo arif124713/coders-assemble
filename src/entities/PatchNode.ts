@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { reducedMotionEnabled, trackAmbientTween } from '@/core/sfx';
 import { TEX } from '@/core/textures';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -19,6 +20,7 @@ export class PatchNode extends Phaser.Physics.Arcade.Image {
 
   private prompt: Phaser.GameObjects.Text;
   private glow: Phaser.GameObjects.Arc;
+  private pulseTween?: Phaser.Tweens.Tween;
 
   constructor(scene: GameScene, x: number, y: number, linkId: string) {
     super(scene, x, y, TEX.patchNodeOff);
@@ -36,15 +38,7 @@ export class PatchNode extends Phaser.Physics.Arcade.Image {
       .circle(this.x, this.y - 22, 24, 0x22d3ee, 0.06)
       .setDepth(DEPTH.items - 1)
       .setAlpha(0);
-    scene.tweens.add({
-      targets: this.glow,
-      scale: 1.18,
-      alpha: { from: 0.1, to: 0.03 },
-      duration: 900,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
+    if (!reducedMotionEnabled()) this.startPulse();
 
     this.prompt = scene.add
       .text(this.x, this.y - 58, 'E  PATCH', {
@@ -62,6 +56,32 @@ export class PatchNode extends Phaser.Physics.Arcade.Image {
       this.prompt.destroy();
       this.glow.destroy();
     });
+  }
+
+  private startPulse(): void {
+    this.pulseTween?.stop();
+    this.pulseTween = trackAmbientTween(
+      this.scene,
+      this.scene.tweens.add({
+        targets: this.glow,
+        scale: 1.18,
+        alpha: { from: 0.1, to: 0.03 },
+        duration: 900,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      }),
+    );
+  }
+
+  /** Reduced-motion toggle applied mid-level (called from Pause resume). */
+  setCalm(calm: boolean): void {
+    if (calm) {
+      this.pulseTween?.stop();
+      this.pulseTween = undefined;
+    } else if (!this.pulseTween) {
+      this.startPulse();
+    }
   }
 
   /** Show the prompt only when the player is close enough to interact. */

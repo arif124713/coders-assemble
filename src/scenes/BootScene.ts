@@ -4,7 +4,7 @@ import { loadTuningOverrides } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { registerAnimations } from '@/core/animations';
 import { createBackground } from '@/core/background';
-import { initMute, playSfx, startMusic, toggleMute } from '@/core/sfx';
+import { initMute, playSfx, reducedMotionEnabled, startMusic, toggleMute } from '@/core/sfx';
 import { createGameTextures } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
@@ -131,15 +131,19 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const hero = this.add.sprite(centerX, 326, PLAYER_SPEC.texture, 0).setScale(3);
-    hero.play('player-run');
-    this.tweens.add({
-      targets: hero,
-      y: 310,
-      duration: 420,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
+    if (reducedMotionEnabled()) {
+      hero.play('player-idle'); // static pose under reduced motion
+    } else {
+      hero.play('player-run');
+      this.tweens.add({
+        targets: hero,
+        y: 310,
+        duration: 420,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
 
     new Button(this, centerX, 400, 'START', {
       primary: true,

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { reducedMotionEnabled, trackAmbientTween } from '@/core/sfx';
 import { TEX } from '@/core/textures';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -47,14 +48,19 @@ export class Goal extends Phaser.Physics.Arcade.Image {
       this.once('destroy', () => this.label?.destroy());
     }
 
-    scene.tweens.add({
-      targets: this,
-      scaleX: 1.04,
-      duration: 1200,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
+    if (!reducedMotionEnabled()) {
+      trackAmbientTween(
+        scene,
+        scene.tweens.add({
+          targets: this,
+          scaleX: 1.04,
+          duration: 1200,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        }),
+      );
+    }
   }
 
   /** Swap the Doom Engine screen between locked (red) and restored (cyan). */
