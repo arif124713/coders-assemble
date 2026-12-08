@@ -30,6 +30,13 @@ async function activeScenes(page: Page): Promise<string[]> {
   });
 }
 
+async function levelId(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    return game.scene.getScene('Game')?.levelDef?.id ?? null;
+  });
+}
+
 async function bootToTitle(page: Page): Promise<void> {
   await page.goto('/');
   await page.waitForFunction(() => {
@@ -115,6 +122,107 @@ test('pause, resume, and restart work in nexus-01', async ({ page }) => {
   expect(restarted.id).toBe(start.id);
   expect(Math.abs(restarted.x - start.x)).toBeLessThan(8);
   expect(Math.abs(restarted.y - start.y)).toBeLessThan(8);
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('nexus-02 Safe Commit checkpoint respawns and keeps repaired bridges', async ({ page }) => {
+  const errors = collectErrors(page);
+  await bootToTitle(page);
+
+  // Unlock all, then choose the second campaign card (nexus-02).
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('u');
+  await page.waitForTimeout(800);
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(200);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(800);
+  expect(await activeScenes(page)).toContain('Game');
+  expect(await levelId(page)).toBe('nexus-02');
+
+  // Repair the first bridge before activating the checkpoint, so we can prove
+  // that a checkpoint respawn keeps the repaired world instead of restarting.
+  const link = await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const scene = game.scene.getScene('Game');
+    const node = scene.groups.patchNodes.getChildren()[0];
+    scene.player.body.reset(node.x, node.y - 22);
+    return node.linkId as string;
+  });
+  await page.waitForTimeout(350);
+  await page.keyboard.press('e');
+  await page.waitForTimeout(450);
+
+  const bridgeRepaired = await page.evaluate((bridgeLink) => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const scene = game.scene.getScene('Game');
+    return scene.groups.bridges
+      .getChildren()
+      .filter((bridge: any) => bridge.linkId === bridgeLink)
+      .every((bridge: any) => bridge.body.enable);
+  }, link);
+  expect(bridgeRepaired).toBe(true);
+
+  const checkpoint = await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const scene = game.scene.getScene('Game');
+    // A patrol walker lives near the terminal. Remove enemies so this test
+    // measures checkpoint respawn, not an unrelated contact death.
+    scene.groups.enemies.clear(true, true);
+    const cp = scene.groups.checkpoints.getChildren()[0];
+    scene.player.body.reset(cp.x, cp.y - 40);
+    return {
+      x: cp.x as number,
+      y: cp.y as number,
+      lives: (game.scene.getScene('Hud').livesText.text as string).match(/♥/g)?.length ?? 0,
+    };
+  });
+  await page.waitForTimeout(500);
+
+  const armed = await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const scene = game.scene.getScene('Game');
+    return {
+      activated: scene.groups.checkpoints.getChildren()[0].activated as boolean,
+      respawnPoint: Boolean(scene.respawnPoint),
+    };
+  });
+  expect(armed.activated).toBe(true);
+  expect(armed.respawnPoint).toBe(true);
+
+  // Fall out of the world. A checkpoint death must respawn in the same scene.
+  await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const scene = game.scene.getScene('Game');
+    scene.player.body.reset(scene.player.x, scene.level.heightPx + 300);
+  });
+  await page.waitForTimeout(1600);
+
+  const after = await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const scene = game.scene.getScene('Game');
+    const hud = game.scene.getScene('Hud');
+    return {
+      gameActive: game.scene.isActive('Game') as boolean,
+      dead: scene.player.dead as boolean,
+      x: scene.player.x as number,
+      y: scene.player.y as number,
+      heightPx: scene.level.heightPx as number,
+      lives: hud.livesText.text as string,
+      bridgeStillOn: scene.groups.bridges
+        .getChildren()
+        .filter((bridge: any) => bridge.linkId === 'relay-bridge')
+        .every((bridge: any) => bridge.body.enable),
+    };
+  });
+
+  expect(after.gameActive).toBe(true);
+  expect(after.dead).toBe(false);
+  expect(Math.abs(after.x - checkpoint.x)).toBeLessThan(80);
+  expect(after.y).toBeLessThan(after.heightPx);
+  expect((after.lives.match(/♥/g) ?? []).length).toBe(checkpoint.lives - 1);
+  expect(after.bridgeStillOn).toBe(true);
   expect(errors, errors.join('\n')).toEqual([]);
 });
 

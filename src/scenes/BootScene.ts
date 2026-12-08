@@ -8,6 +8,7 @@ import { initMute, playSfx, startMusic, toggleMute } from '@/core/sfx';
 import { createGameTextures } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
+import { Button } from '@/ui/Button';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -83,6 +84,7 @@ export class PreloadScene extends Phaser.Scene {
 
 export class TitleScene extends Phaser.Scene {
   private resetArmed = false;
+  private started = false;
   private footer!: Phaser.GameObjects.Text;
 
   constructor() {
@@ -90,6 +92,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.started = false;
     const theme = resolveTheme('nexus');
     createBackground(this, theme, GAME.WIDTH);
 
@@ -136,26 +139,34 @@ export class TitleScene extends Phaser.Scene {
       ease: 'Sine.easeInOut',
     });
 
-    this.add
-      .text(centerX, 392, 'Press ENTER or tap to play', {
-        fontFamily: GAME.FONT,
-        fontSize: '24px',
-        color: '#ffd166',
-      })
-      .setOrigin(0.5)
-      .setShadow(0, 3, '#00000066', 6);
+    new Button(this, centerX, 400, 'START', {
+      primary: true,
+      width: 220,
+      onClick: () => this.play(),
+    });
 
     this.add
-      .text(
-        centerX,
-        444,
-        'A / D or ← →   move        SPACE   jump        ESC   pause        ~   tuning        M   mute',
-        {
-          fontFamily: GAME.MONO,
-          fontSize: '13px',
-          color: '#dbe7ff',
-        },
-      )
+      .text(centerX, 430, 'or press ENTER', {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        color: '#9fb4cc',
+      })
+      .setOrigin(0.5);
+
+    this.add
+      .text(centerX, 462, 'Move: A/D or ←/→   |   Jump: Space/W/↑   |   Pause: Esc', {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        color: '#dbe7ff',
+      })
+      .setOrigin(0.5);
+
+    this.add
+      .text(centerX, 484, 'E / F patch   ·   M mute   ·   ~ tuning   ·   U unlock all', {
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
+        color: '#9fb4cc',
+      })
       .setOrigin(0.5);
 
     this.footer = this.add
@@ -177,6 +188,9 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private play(): void {
+    // The canvas-wide pointer fallback and the START button can both fire.
+    if (this.started) return;
+    this.started = true;
     startMusic(this);
     this.scene.start(SCENES.LEVEL_SELECT);
   }

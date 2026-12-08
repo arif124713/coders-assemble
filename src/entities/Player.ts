@@ -185,4 +185,22 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       delay: 120,
     });
   }
+
+  /** Restore the player at a Safe Commit checkpoint after a death. */
+  respawn(x: number, y: number): void {
+    this.scene.tweens.killTweensOf(this);
+    this.dead = false;
+    this.setActive(true).setVisible(true).setAlpha(1);
+    this.clearTint();
+    this.body.enable = true;
+    this.body.checkCollision.none = false;
+    this.body.setAllowGravity(true);
+    this.body.reset(x, y);
+    this.body.setVelocity(0, 0);
+    this.invulnUntil = this.scene.time.now + TUNING.invulnMs;
+    this.jumpCutDone = true;
+    this.coyote = 0;
+    this.buffer = 0;
+    this.play(PLAYER_ANIM.idle, true);
+  }
 }

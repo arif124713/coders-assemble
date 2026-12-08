@@ -25,7 +25,7 @@ const STAGES: EndingStage[] = [
       { text: 'ALL UNIVERSES WILL BE OVERWRITTEN', color: '#ff8a8a', size: 18, delay: 500 },
       { text: 'CONFIRMATION REQUIRED...', color: '#ffd166', size: 18, delay: 1100 },
       { text: 'DOOM: "You think you can defeat me with a few lines of code?"', color: '#a3e635', size: 19, delay: 1900 },
-      { text: 'DOOM: "One reality. One ruler. One perfect design."', color: '#a3e635', size: 19, delay: 2600 },
+      { text: 'DOOM: "I am the architect of a perfect reality. You are a bug in it."', color: '#a3e635', size: 19, delay: 2600 },
     ],
   },
   {
@@ -45,22 +45,24 @@ const STAGES: EndingStage[] = [
     ],
   },
   {
-    duration: 4000,
+    duration: 4600,
     lines: [
       { text: 'TONY: "Coders..."', color: '#eaf3ff', size: 24 },
       { text: 'TEAM: "ASSEMBLE!"', color: '#ffd166', size: 52, delay: 900 },
-      { text: 'DECODIFY — CODERS ASSEMBLE', color: '#ffffff', size: 22, delay: 2000 },
-      { text: 'ONE TEAM. ONE MISSION. ONE FINAL COMMIT.', color: '#9fb4cc', size: 15, delay: 2600 },
+      { text: 'MIRA: "You did not fix this alone. We are still here."', color: '#ffd166', size: 18, delay: 1600 },
+      { text: 'DECODIFY — CODERS ASSEMBLE', color: '#ffffff', size: 22, delay: 2400 },
+      { text: 'ONE TEAM. ONE MISSION. ONE FINAL COMMIT.', color: '#9fb4cc', size: 15, delay: 3000 },
     ],
   },
   {
-    duration: 5800,
+    duration: 6400,
     lines: [
       { text: 'NEURAL: "Master Commit interrupted at 97%. Reality restoration successful."', color: '#7ef2d0', size: 18 },
       { text: 'NEURAL: "Wait... I am detecting another signal."', color: '#ffd166', size: 19, delay: 1500 },
       { text: 'TONY: "From where?"', color: '#eaf3ff', size: 18, delay: 2600 },
       { text: 'NEURAL: "I do not know. It is not coming from our universe."', color: '#ffd166', size: 19, delay: 3600 },
       { text: 'UNKNOWN UNIVERSE DETECTED — SIGNAL: ACTIVE', color: '#ff8a8a', size: 17, delay: 4700 },
+      { text: 'SOURCE: UNKNOWN', color: '#ff8a8a', size: 17, delay: 5400 },
     ],
   },
   {

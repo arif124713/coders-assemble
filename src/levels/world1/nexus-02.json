@@ -69,7 +69,8 @@
       "name": "NEURAL",
       "lines": [
         "Patch the relay bridge. The hologram shows where it will appear.",
-        "After that, the Turbo Boost spring on the far platform reaches the packet stream."
+        "After that, the Turbo Boost spring on the far platform reaches the packet stream.",
+        "Touch the Safe Commit terminal past the bridge. It is your respawn point for the climb."
       ]
     },
     {
@@ -99,6 +100,11 @@
       "type": "coin",
       "x": 31,
       "y": 16
+    },
+    {
+      "type": "checkpoint",
+      "x": 38,
+      "y": 17
     },
     {
       "type": "enemy.walker",

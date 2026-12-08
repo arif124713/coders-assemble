@@ -39,8 +39,9 @@
       "y": 14,
       "name": "NEURAL",
       "lines": [
-        "The relay bridge is corrupted. Stand by the red Patch Node and press E.",
-        "A patched bridge becomes solid. You can see its hologram before it is repaired."
+        "Hello, developer. I was waiting for someone to fix my code.",
+        "Doom overwrote Nexus with self-modifying code. Heroes can't punch that — but a coder can find the root cause.",
+        "The relay bridge ahead is corrupted. Stand by the red Patch Node and press E."
       ]
     },
     {
@@ -62,9 +63,9 @@
       "y": 14,
       "name": "NEURAL",
       "lines": [
-        "Hello, developer. I was waiting for someone to fix my code.",
-        "Doom overwrote Nexus with self-modifying code. Heroes can't punch that — but a coder can find the root cause.",
-        "Collect the 3 security keys. ACCESS is on the ledge above me."
+        "A patched bridge becomes solid. You can see its hologram before it is repaired.",
+        "Collect the 3 security keys. ACCESS is on the ledge above me.",
+        "The floating Data Block ahead carries you over the next pit."
       ]
     },
     {

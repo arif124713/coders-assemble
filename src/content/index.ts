@@ -1,4 +1,5 @@
 import { registerEntity } from '@/core/Registry';
+import { Checkpoint } from '@/entities/Checkpoint';
 import { Coin } from '@/entities/Coin';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
@@ -60,6 +61,9 @@ registerEntity('patch.bridge', (scene, spec) => {
     width: Math.max(1, Number(spec.width ?? 4)),
   });
 });
+
+// Safe Commit checkpoint: a one-shot respawn point for the current stage.
+registerEntity('checkpoint', (scene, spec) => new Checkpoint(scene, spec.x, spec.y));
 
 registerEntity('npc.keeper', (scene, spec) => {
   return new Npc(scene, spec.x, spec.y, {

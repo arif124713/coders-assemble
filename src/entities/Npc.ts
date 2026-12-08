@@ -65,6 +65,16 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     this.lineIndex = 0;
   }
 
+  /**
+   * Put one generated line in front of the authored fallback, keeping the
+   * authored hints available if the model line is short or the player keeps
+   * talking.
+   */
+  prependLine(line: string): void {
+    this.lines = [line, ...this.lines];
+    this.lineIndex = 0;
+  }
+
   /** Show the next line. Ignored if the player is still reading. */
   talk(time: number): void {
     if (time < this.nextTalkAt) return;

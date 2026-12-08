@@ -72,7 +72,10 @@ function neuralDevApi(env: Record<string, string>): Plugin {
                   content: `Event: ${event}. Game context: ${JSON.stringify(context)}. Reply with one short NEURAL line only.`,
                 },
               ],
-              max_tokens: 80,
+              // Reasoning models otherwise spend the whole token budget thinking
+              // and can return empty content. NEURAL only needs the spoken line.
+              thinking: { type: 'disabled' },
+              max_tokens: 160,
               temperature: 0.7,
             }),
             signal: AbortSignal.timeout(8000),

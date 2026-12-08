@@ -9,19 +9,29 @@ interface IntroLine {
 }
 
 const LINES: IntroLine[] = [
+  { text: 'MIRA // TEAM CHAT: "You said this was just a small bug fix."', color: '#ffd166' },
+  {
+    text: 'MIRA: "The network is showing places that do not exist. Tell me you know what you are doing."',
+    color: '#ffd166',
+  },
+  {
+    text: 'PLAYER: "Three nights on a group project. I did not think I would debug reality today."',
+    color: '#7ef2d0',
+  },
+  { text: '', color: '#eaf3ff' },
   { text: 'NEXUS SYSTEM: ONLINE', color: '#eaf3ff' },
   { text: 'WARNING: REALITY INTEGRITY: 72%', color: '#ffd166' },
   { text: 'CRITICAL ERROR: ROOT ACCESS OVERRIDDEN', color: '#ff8a8a' },
   { text: 'UNKNOWN USER: DOOM', color: '#ff8a8a' },
-  { text: '', color: '#eaf3ff' },
   { text: 'DOOM: "Every reality has flaws. I will remove them all."', color: '#a3e635' },
-  { text: 'DOOM: "One reality. One ruler. One perfect design."', color: '#a3e635' },
-  { text: 'TONY: "You are rewriting reality like software?"', color: '#7ef2d0' },
+  {
+    text: 'DOOM: "I have seen what chance can take. I will not leave reality to chance again."',
+    color: '#a3e635',
+  },
+  { text: 'TONY: "You are trying to rewrite reality like it is software?"', color: '#7ef2d0' },
   { text: 'DOOM: "Reality IS code, Stark. And I have the root password."', color: '#a3e635' },
-  { text: '', color: '#eaf3ff' },
   { text: 'AVENGERS PROTOCOL: FAILED', color: '#ff8a8a' },
   { text: 'MULTIVERSE COLLAPSE: INITIATED', color: '#ff8a8a' },
-  { text: '', color: '#eaf3ff' },
   { text: 'TONY: "You do not need a superpower to save the world."', color: '#7ef2d0' },
   { text: 'TONY: "All you need is the ability to find what is broken."', color: '#7ef2d0' },
   { text: '>> THE CODER INITIATIVE: ACTIVE', color: '#22d3ee' },

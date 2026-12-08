@@ -8,6 +8,7 @@ import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { getNeuralLine } from '@/ai/neural';
 import { createPlayer } from '@/content/player';
+import type { Checkpoint } from '@/entities/Checkpoint';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
@@ -35,6 +36,7 @@ export interface WorldGroups {
   platforms: Phaser.Physics.Arcade.Group;
   patchNodes: Phaser.Physics.Arcade.StaticGroup;
   bridges: Phaser.Physics.Arcade.StaticGroup;
+  checkpoints: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
@@ -60,6 +62,8 @@ export class GameScene extends Phaser.Scene {
   private lastSection = '';
   private nearPatchNode?: PatchNode;
   private tuning?: TuningPanel;
+  /** Active Safe Commit respawn point, when this level has a checkpoint. */
+  private respawnPoint?: { x: number; y: number };
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -80,6 +84,7 @@ export class GameScene extends Phaser.Scene {
     this.dying = false;
     this.lastSection = '';
     this.nearPatchNode = undefined;
+    this.respawnPoint = undefined;
     this.platformPrev.clear();
     gameState.startLevel(def.id);
     input.clearTransient();
@@ -99,6 +104,7 @@ export class GameScene extends Phaser.Scene {
       platforms: this.physics.add.group({ allowGravity: false }),
       patchNodes: this.physics.add.staticGroup(),
       bridges: this.physics.add.staticGroup(),
+      checkpoints: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(
@@ -212,6 +218,10 @@ export class GameScene extends Phaser.Scene {
       (object as Npc).talk(this.time.now);
     });
 
+    this.physics.add.overlap(this.player, this.groups.checkpoints, (_p, object) => {
+      this.handleCheckpoint(object as Checkpoint);
+    });
+
     if (this.level.goal) {
       this.physics.add.overlap(this.player, this.level.goal, () => {
         this.handleGoal();
@@ -289,21 +299,30 @@ export class GameScene extends Phaser.Scene {
     this.completeLevel();
   }
 
+  /** Current HUD section label, passed as minimal context to NEURAL. */
+  private neuralSection(): string {
+    if (this.lastSection) return this.lastSection;
+    return this.levelDef.sections?.[0]?.label ?? 'nexus';
+  }
+
   /** Optional LLM flavour for NEURAL's first line; authored lines are the fallback. */
   private enhanceNeuralDialogue(): void {
     const required = this.levelDef.keysRequired ?? 0;
+    // Key-gated levels only: in keyless levels the authored Patch Node hints
+    // must stay first, and a generated greeting could invent a key objective.
     if (required === 0) return;
     const npc = this.groups.npcs
       .getChildren()
       .find((n) => (n as Npc).npcName === 'NEURAL') as Npc | undefined;
     if (!npc) return;
     void getNeuralLine('level_start', {
-      section: 'nexus',
+      section: this.neuralSection(),
       keysCollected: [],
       keysRequired: required,
     }).then((line) => {
       if (line && npc.active) {
-        npc.setLines([line, 'Hello, developer. I was waiting for someone to fix my code.']);
+        // Keep the authored tutorial lines after the generated greeting.
+        npc.prependLine(line);
       }
     });
   }
@@ -312,7 +331,7 @@ export class GameScene extends Phaser.Scene {
     const required = this.levelDef.keysRequired ?? 0;
     if (required === 0) return;
     void getNeuralLine('key_collected', {
-      section: 'nexus',
+      section: this.neuralSection(),
       keysCollected: [...gameState.keys],
       keysRequired: required,
     }).then((line) => {
@@ -324,7 +343,7 @@ export class GameScene extends Phaser.Scene {
     const required = this.levelDef.keysRequired ?? 0;
     if (required === 0) return;
     void getNeuralLine('terminal_locked', {
-      section: 'nexus',
+      section: this.neuralSection(),
       keysCollected: [...gameState.keys],
       keysRequired: required,
     }).then((line) => {
@@ -380,6 +399,16 @@ export class GameScene extends Phaser.Scene {
     spring.trigger();
     player.springBounce();
     this.burst(spring.x, spring.y - 8, 0xff8ba5, 6);
+  }
+
+  /** Safe Commit: activate a one-shot respawn point for this stage. */
+  private handleCheckpoint(checkpoint: Checkpoint): void {
+    if (!checkpoint.activate()) return;
+    // Player is 32px tall; spawn its centre just above the console base.
+    this.respawnPoint = { x: checkpoint.x, y: checkpoint.y - 40 };
+    playSfx(this, 'terminal', { volume: 0.5, rate: 1.2 });
+    this.cameras.main.flash(90, 126, 242, 208);
+    bus.emit('toast', { text: 'SAFE COMMIT — CHECKPOINT ACTIVE' });
   }
 
   /** HUD location label, driven by each level's `sections` data. */
@@ -460,10 +489,24 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.shake(140, 0.009);
 
     this.time.delayedCall(780, () => {
-      if (alive) {
-        gameState.prepareRestart();
-        this.scene.restart({ levelId: this.levelDef.id });
-      } else this.gameOver();
+      if (!alive) {
+        this.gameOver();
+        return;
+      }
+
+      // After a Safe Commit, keep the current world (repaired bridges, keys
+      // and coins) and restore the player at the checkpoint.
+      if (this.respawnPoint) {
+        this.dying = false;
+        this.player.respawn(this.respawnPoint.x, this.respawnPoint.y);
+        this.cameras.main.centerOn(this.player.x, this.player.y);
+        input.clearTransient();
+        bus.emit('toast', { text: 'RESTORED FROM SAFE COMMIT — KEEP GOING' });
+        return;
+      }
+
+      gameState.prepareRestart();
+      this.scene.restart({ levelId: this.levelDef.id });
     });
   }
 

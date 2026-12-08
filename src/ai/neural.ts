@@ -44,7 +44,7 @@ export function getNeuralLine(
   event: NeuralEvent,
   context: NeuralContext,
 ): Promise<string | null> {
-  const cacheKey = `${event}:${context.keysCollected.join(',')}`;
+  const cacheKey = `${event}:${context.section}:${context.keysCollected.join(',')}:${context.keysRequired}`;
   const cached = cache.get(cacheKey);
   if (cached) return Promise.resolve(cached);
   // A failed call already fell back to authored dialogue; don't re-request the

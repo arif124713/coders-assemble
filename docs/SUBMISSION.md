@@ -11,10 +11,10 @@
 | Item | Status | Evidence |
 | --- | --- | --- |
 | R1 — Keep the name Decodify | **PASS** | `npm run check` identity check passed. Title scene, `index.html` tab title, `README.md` and `package.json` all retain **Decodify**; **Coders Assemble** is only the subtitle/rally cry. |
-| R2 — Playable build | **PASS** | Playwright boots the production build and completes Title → Level Select → Intro → `nexus-01` → Result → `nexus-02` → Ending → Result with zero collected console/page errors. |
+| R2 — Playable build | **PASS** | Playwright boots the production build and completes Title → Level Select → Intro → `nexus-01` → Result → `nexus-02` → Ending → Result with zero collected console/page errors. A separate live-browser run against the Vite dev server (real keyboard/mouse, `START` button click) also passed 19/19 checks including live NEURAL lines. |
 | R3 — Two qualifying levels | **PASS** | `nexus-01` “Broken Campus Relay” and `nexus-02` “The Shifting Network” are separately registered, selectable/unlockable, validated levels with distinct maps, themes, pacing, goals and exit behavior. `npm run validate` reports 4 levels valid, 0 warnings. |
 | R4 — Original custom mechanic | **PASS** | Patch Node + Patch Bridge implemented. The campaign test repairs both nodes in `nexus-02` and verifies their linked bridge bodies become solid. |
-| R5 — Polish and feedback | **PASS** | Section HUD labels, `KEYS n/3`, locked-terminal feedback, Patch Node prompt, repair flash/particles/sound, bridge activation, coins/score, pause and restart feedback. Screenshots and Playwright checks confirm the states. |
+| R5 — Polish and feedback | **PASS** | Section HUD labels, `KEYS n/3`, locked-terminal feedback, Patch Node prompt, repair flash/particles/sound, bridge activation, Safe Commit checkpoint toast/flash, coins/score, pause and restart feedback. Screenshots and Playwright checks confirm the states. |
 | R6 — README summary | **PASS** | README documents both levels, the Patch Node mechanic, every control, generated asset credits, optional NEURAL behavior and offline fallback, install/run/validate/build commands. |
 | R7 — Clean repo, check gate, video | **NOT VERIFIED** | Repository is clean and contains no `node_modules`, `.env.local` or secrets. `npm run check` exits 0. The timestamped demo plan exists below, but the actual 2–5 minute video has not been recorded yet. |
 | Judge shortcut — `U` | **PASS** | Playwright presses `U` on Level Select and confirms every registered level unlocks; the test then starts a starter level. |
@@ -24,7 +24,7 @@
 | Level | Name | What changed | How to reach it |
 | --- | --- | --- | --- |
 | `nexus-01` | **Broken Campus Relay** | New 64×20 Nexus map in three HUD sections (Stark Lab → Broken Relay → Relay Core). Moving Data Block, Turbo Boost spring, spikes, two Walkers, one teaching Patch Node and three mandatory security keys (Access / Override / Root). Goal terminal is locked until 3/3 keys. | First Level Select card; unlocked by default. |
-| `nexus-02` | **The Shifting Network** | New 64×20 violet `network` map with a vertical packet-stream route, two mandatory Patch Nodes, a wide broken span, spring launch, moving platform, upper one-way route, Walkers, spikes and the finale Doom Core terminal. No keys: the challenge is bridge repair + platforming. | Completing `nexus-01` unlocks it; the Result screen offers Next. |
+| `nexus-02` | **The Shifting Network** | New 64×20 violet `network` map with a vertical packet-stream route, two mandatory Patch Nodes, a wide broken span, spring launch, moving platform, upper one-way route, Walkers, spikes, a Safe Commit checkpoint before the hardest climb, and the finale Doom Core terminal. No keys: the challenge is bridge repair + platforming. | Completing `nexus-01` unlocks it; the Result screen offers Next. |
 
 The starter levels `1-1` / `1-2` remain as bonus stages after the campaign.
 Press `U` on Level Select to unlock every registered level immediately.
@@ -79,9 +79,21 @@ hackathon prototype, not an official Marvel/Disney product.
   deduplicated, failure-cached and never block input or physics.
 - **Safety:** responses are clamped to plain text, length-limited and cannot
   mutate keys, geometry or win/loss state.
-- **Current live status:** no provider key is committed or configured in the
-  submitted repo, so the build runs in authored/offline mode. This is the
-  supported default.
+- **Current live status (verified 2026-12-08):** live-tested end-to-end with
+  the team's own key in a local, git-ignored `.env.local` (nothing secret is
+  committed). Direct provider checks passed (`GET /models` 200; chat
+  completions 200). One real bug was found and fixed this way: the
+  reasoning-class model spent an 80-token budget entirely on hidden
+  reasoning and returned empty content — both endpoints now send
+  `thinking: { type: 'disabled' }` with `max_tokens: 160`. In a live
+  Chromium run against `npm run dev`, all three events (`level_start`,
+  `key_collected`, `terminal_locked`) returned HTTP 200 with fresh generated
+  text (`source: 'llm'`), the `level_start` line appeared verbatim in
+  NEURAL's speech bubble ahead of the authored fallback, and gameplay never
+  blocked. Re-running the same flow with `/api/neural` requests aborted
+  restored the authored first line ("Hello, developer…") with movement
+  unaffected. Production still needs the same server-side env var set in
+  the Vercel dashboard; without it the deployed build uses fallback mode.
 - **Offline test:** run `npm run build && npm run preview` (static preview has
   no `/api/neural`) or remove `.env.local`; the game boots and completes with
   authored dialogue.
@@ -91,9 +103,15 @@ hackathon prototype, not an official Marvel/Disney product.
 ## 6. Assets and credits
 
 - All game art is original Canvas drawing code in `src/core/textures.ts` and
-  `src/core/background.ts`; no third-party image files are bundled.
+  `src/core/background.ts` (31 generated textures: hero sheet, tiles, keys,
+  Patch Nodes, terminals…). No image files are loaded at runtime — a live
+  browser session made zero `.png` requests. The starter's `demo-*.png`
+  examples in `public/assets/` are present but unreferenced (loaders
+  commented out in `PreloadScene`).
 - All audio is synthesized by `scripts/generate-audio.mjs` into
-  `public/audio/*.wav`; no third-party music or sound is bundled.
+  `public/audio/*.wav` (9 files: music loop + jump/coin/key/stomp/spring/
+  hurt/terminal/victory SFX), loaded by `PreloadScene` and played through
+  the guarded `src/core/sfx.ts`. No third-party music or sound is bundled.
 - The starter code/Canvas art comes from the Decode December starter
   (Forkship), modified for Coders Assemble. README credits it.
 - Marvel names are used as original fan-inspired text only; see the IP warning
@@ -110,7 +128,9 @@ Run on 2026-12-08 from `_starter_audit`:
 | `npm run test` | **PASS** — 34/34 unit tests across 5 files |
 | `npm run build` | **PASS** — production bundle written to `dist/` |
 | `npm run check` | **PASS** — identity, secret scan, validate, typecheck, tests and build all passed |
-| `npm run test:e2e` | **PASS** — 5/5 Playwright tests (boot, movement, pause/resume/restart, starter unlock, campaign) |
+| `npm run test:e2e` | **PASS** — 6/6 Playwright tests (boot, movement, pause/resume/restart, Safe Commit checkpoint respawn, starter unlock, campaign) |
+| Live browser vs `npm run dev` (manual script, port 4318) | **PASS** — 19/19 checks: START-button click path, `U`, Mira intro text, keyboard move/jump, live `source:'llm'` NEURAL for all 3 events incl. the speech bubble, both Patch Nodes, checkpoint activation, Ending, 9 WAV files loaded, 0 PNG requests, no page errors |
+| Live offline fallback (same browser, `/api/neural` aborted) | **PASS** — NEURAL kept its authored first line and the player kept moving with zero page errors |
 
 The E2E suite runs the production build through `vite preview`. That static
 preview intentionally has no `/api/neural` endpoint; the expected 404 is
@@ -125,6 +145,9 @@ Automated browser playthrough covers:
 - collecting all three keys updates the HUD to `3/3`;
 - completing `nexus-01` unlocks `nexus-02` and shows Result (not Ending);
 - `nexus-02` repairs both Patch Nodes and enables both bridge bodies;
+- the Safe Commit checkpoint in `nexus-02` activates on touch and a
+  subsequent fall respawns the player there (one life lost) with the
+  repaired bridge still solid, instead of restarting the level;
 - the Doom Core terminal plays the Ending, which reaches Result;
 - pause overlay, resume and `R` restart reset the player to the authored spawn;
 - `U` unlocks all levels on Level Select;
@@ -142,10 +165,10 @@ playthrough is recommended before recording.
   `src/systems/LevelManager.ts`, `src/systems/GameState.ts`,
   `src/systems/SaveManager.ts`, `src/types.ts`.
 - **Patch mechanic:** `src/entities/PatchNode.ts`,
-  `src/entities/PatchBridge.ts`, `src/content/index.ts`,
-  `src/scenes/GameScene.ts`, `src/systems/InputManager.ts`,
-  `src/ui/TouchControls.ts`, `src/core/textures.ts`,
-  `src/data/entityTypes.ts`.
+  `src/entities/PatchBridge.ts`, `src/entities/Checkpoint.ts`,
+  `src/content/index.ts`, `src/scenes/GameScene.ts`,
+  `src/systems/InputManager.ts`, `src/ui/TouchControls.ts`,
+  `src/core/textures.ts`, `src/data/entityTypes.ts`.
 - **Campaign scenes/HUD:** `src/scenes/IntroScene.ts`,
   `src/scenes/EndingScene.ts`, `src/scenes/HudScene.ts`,
   `src/scenes/ResultScene.ts`, `src/scenes/LevelSelectScene.ts`,
@@ -166,8 +189,10 @@ playthrough is recommended before recording.
    and upload the final 2–5 minute video.
 2. **No full human playthrough** — automated tests use teleports for objective
    checks. Do one clean keyboard run before recording.
-3. **Live AI not tested with a real key** — offline fallback is verified; a live
-   provider response depends on the team's key, quota and current model name.
+3. **Live AI in production** — local live mode is verified (see §5), but the
+   Vercel deployment still needs `DEEPSEEK_API_KEY` set as a server-side env
+   var, and live lines depend on key quota and the provider's current model
+   alias. The repo default remains authored/offline mode.
 4. **Touch controls** — the touch `E`/pause targets are implemented but were not
    tested on a physical touch device.
 5. **Marvel IP** — retained by team choice; keep the project non-commercial,

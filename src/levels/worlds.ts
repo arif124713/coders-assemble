@@ -24,7 +24,7 @@ export interface World {
 export const WORLDS: World[] = [
   {
     id: 1,
-    name: 'Meadow World',
+    name: 'Nexus World',
     levels: [
       // Coders Assemble campaign: two new stages, then the starter levels.
       nexus01 as unknown as LevelDef,
