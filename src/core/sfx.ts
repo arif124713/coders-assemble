@@ -185,6 +185,16 @@ export function startMusic(scene: Phaser.Scene, key = 'music'): void {
   }
 }
 
+/** Adjust playback rate of the current loop (boss intensity). Guarded. */
+export function setMusicRate(rate: number): void {
+  try {
+    const inst = musicInstance as unknown as { setRate?: (r: number) => void } | null;
+    inst?.setRate?.(rate);
+  } catch {
+    // Rate is decoration only.
+  }
+}
+
 /** Observable music state (used by tests/diagnostics; read-only). */
 export function musicDebugState(): {
   currentKey: string | null;

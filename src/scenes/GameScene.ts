@@ -3,7 +3,7 @@ import { DEPTH, GAME, SCENES } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
-import { playSfx, reducedMotionEnabled, startMusic, toggleMute } from '@/core/sfx';
+import { playSfx, reducedMotionEnabled, setMusicRate, startMusic, toggleMute } from '@/core/sfx';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { adaptiveHintFor, getNeuralLine, type NeuralContext } from '@/ai/neural';
@@ -97,6 +97,10 @@ export class GameScene extends Phaser.Scene {
   repairedNodeLinks: string[] = [];
   private pendingHint: string | null = null;
   private prevLevelIdForStats = '';
+  /** Centralized hit-stop timer (single owner; restored on shutdown). */
+  private hitStopTimer?: Phaser.Time.TimerEvent;
+  private prevGrounded = true;
+  private prevVy = 0;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -132,6 +136,8 @@ export class GameScene extends Phaser.Scene {
       this.repairedNodeLinks = [];
     }
     this.prevLevelIdForStats = def.id;
+    this.prevGrounded = true;
+    this.prevVy = 0;
     this.platformPrev.clear();
     gameState.startLevel(def.id);
     input.clearTransient();
@@ -232,6 +238,14 @@ export class GameScene extends Phaser.Scene {
         // Already gone with the display list.
       }
       this.burstEmitter = undefined;
+      // Hit-stop must never leak a scaled world into the next attempt.
+      try {
+        this.physics?.world && (this.physics.world.timeScale = 1);
+      } catch {
+        // World already gone.
+      }
+      this.hitStopTimer?.remove(false);
+      this.hitStopTimer = undefined;
       this.scene.stop(SCENES.HUD);
       this.tuning?.destroy();
       this.tuning = undefined;
@@ -250,6 +264,7 @@ export class GameScene extends Phaser.Scene {
 
     this.player.update(time, delta);
     this.boss?.tick(time, this.player.x);
+    this.trackGroundDust();
     this.carryRiders();
     this.updateSection();
     this.updatePatchPrompt();
@@ -362,8 +377,13 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.once('keydown', () => {
       // Distinct loop per campaign level; starter levels keep the shared one.
       const music =
-        this.levelDef.id === 'nexus-02' ? 'music-n2' : this.levelDef.id === 'nexus-01' ? 'music-n1' : 'music';
+        this.levelDef.id === 'nexus-02' || this.levelDef.id === 'nexus-03'
+          ? 'music-n2'
+          : this.levelDef.id === 'nexus-01'
+            ? 'music-n1'
+            : 'music';
       startMusic(this, music);
+      setMusicRate(1);
     });
     this.input.keyboard?.on('keydown-M', () => {
       const muted = toggleMute(this);
@@ -449,6 +469,10 @@ export class GameScene extends Phaser.Scene {
       .find((n) => (n as Npc).npcName === 'NEURAL') as Npc | undefined;
     neural?.say('Corruption surge detected. The relay is close — keep moving, coder.');
     bus.emit('corruption:surge', { levelId: this.levelDef.id });
+    if (!this.boss) {
+      setMusicRate(1.12);
+      this.time.delayedCall(3000, () => setMusicRate(1));
+    }
   }
 
   /** Keep the ROOT-0 Engine screen in sync with the mandatory key count. */
@@ -474,6 +498,7 @@ export class GameScene extends Phaser.Scene {
       this.lockedFeedback(required);
       return;
     }
+    this.hitStop(90);
     this.boss?.defeat();
     this.completeLevel();
   }
@@ -596,6 +621,7 @@ export class GameScene extends Phaser.Scene {
       playSfx(this, 'stomp', { volume: 0.55 });
       enemy.kill();
       player.bounce();
+      this.hitStop(60);
       gameState.addScore(enemy.points);
       this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
       if (!reducedMotionEnabled()) this.cameras.main.shake(70, 0.0035);
@@ -637,6 +663,7 @@ export class GameScene extends Phaser.Scene {
     const phaseBefore = this.boss?.phase;
     this.boss?.onCodeShiftUsed(this.codeShift.usageCount);
     if (this.boss && phaseBefore !== undefined && this.boss.phase > phaseBefore) {
+      setMusicRate(1.08);
       bus.emit('toast', { text: 'ROOT-0 DEFENSES ESCALATING — PATCH THE ARENA NODES' });
     }
   }
@@ -829,6 +856,7 @@ export class GameScene extends Phaser.Scene {
     const bossPhaseBefore = this.boss?.phase;
     this.boss?.onPatchRepaired(this.patchesRepaired);
     if (this.boss && bossPhaseBefore !== undefined && this.boss.phase > bossPhaseBefore) {
+      setMusicRate(1.15);
       bus.emit('toast', { text: 'ROOT-0 SHIELD DOWN — THE CORE IS EXPOSED' });
     }
     this.player.playPatch(this.time.now);
@@ -873,6 +901,9 @@ export class GameScene extends Phaser.Scene {
     if (!reducedMotionEnabled()) {
       this.cameras.main.flash(110, 34, 211, 238);
       this.cameras.main.shake(70, 0.0025);
+      // Small repair zoom pulse (returns to 1.0; boss zoom is Ending-only).
+      this.cameras.main.zoomTo(1.05, 120);
+      this.time.delayedCall(150, () => this.cameras.main.zoomTo(1, 180));
     }
     bus.emit('toast', {
       text: opened > 0 ? 'PATCH COMPLETE - DATA BRIDGE ONLINE' : 'PATCH COMPLETE',
@@ -1042,6 +1073,33 @@ export class GameScene extends Phaser.Scene {
   }
 
   /* ------------------------------------------------------------ effects */
+
+  /**
+   * Centralized hit-stop: brief physics slowdown, single owner timer,
+   * always restored (also on shutdown). Reduced Motion skips it.
+   */
+  private hitStop(ms = 60): void {
+    if (reducedMotionEnabled()) return;
+    this.physics.world.timeScale = 0.05;
+    this.hitStopTimer?.remove(false);
+    this.hitStopTimer = this.time.delayedCall(ms, () => {
+      this.physics.world.timeScale = 1;
+      this.hitStopTimer = undefined;
+    });
+  }
+
+  /** Landing/jump dust from grounded transitions (no new timers). */
+  private trackGroundDust(): void {
+    const grounded = this.player.body.blocked.down;
+    const vy = this.player.body.velocity.y;
+    if (grounded && !this.prevGrounded && this.prevVy > 160) {
+      this.burst(this.player.x, this.player.y + 16, 0x9fb4cc, 6);
+    } else if (!grounded && this.prevGrounded && vy < -120) {
+      this.burst(this.player.x, this.player.y + 16, 0x9fb4cc, 4);
+    }
+    this.prevGrounded = grounded;
+    this.prevVy = vy;
+  }
 
   private burst(x: number, y: number, tint: number, quantity: number): void {
     const emitter = this.burstEmitter;
