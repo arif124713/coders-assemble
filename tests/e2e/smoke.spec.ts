@@ -73,6 +73,51 @@ test('boots, starts nexus-01, and survives movement input', async ({ page }) => 
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
+test('pause, resume, and restart work in nexus-01', async ({ page }) => {
+  const errors = collectErrors(page);
+  await bootToLevel(page);
+
+  // Pause overlay.
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  expect(await activeScenes(page)).toContain('Pause');
+
+  // Resume back into the same level.
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  expect(await activeScenes(page)).toContain('Game');
+  expect(await activeScenes(page)).not.toContain('Pause');
+
+  const start = await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const scene = game.scene.getScene('Game');
+    return { x: scene.player.x as number, y: scene.player.y as number, id: scene.levelDef.id as string };
+  });
+
+  // Move, then restart with R: the level id stays the same and the player
+  // returns to the authored spawn instead of keeping the moved position.
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(400);
+  await page.keyboard.up('ArrowRight');
+  const moved = await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    return game.scene.getScene('Game').player.x as number;
+  });
+  expect(moved).toBeGreaterThan(start.x + 20);
+
+  await page.keyboard.press('r');
+  await page.waitForTimeout(700);
+  const restarted = await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const scene = game.scene.getScene('Game');
+    return { x: scene.player.x as number, y: scene.player.y as number, id: scene.levelDef.id as string };
+  });
+  expect(restarted.id).toBe(start.id);
+  expect(Math.abs(restarted.x - start.x)).toBeLessThan(8);
+  expect(Math.abs(restarted.y - start.y)).toBeLessThan(8);
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
 test('completing 1-1 unlocks 1-2 and Enter starts the next level', async ({ page }) => {
   const errors = collectErrors(page);
   // nexus-01/nexus-02 are the first two cards; U unlocks all (also

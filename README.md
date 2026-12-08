@@ -86,6 +86,23 @@ pause target in the HUD).
   (unlock chain: nexus-01 → nexus-02 → 1-1 → 1-2; press `U` on Level Select
   to unlock everything immediately).
 
+## Demo plan (2–5 minutes)
+
+The video is recorded manually. Target 3:30–4:00; do not show `.env` files or
+API keys. Full compliance report, validation results and the recording
+checklist: [`docs/SUBMISSION.md`](docs/SUBMISSION.md).
+
+| Time | Shot |
+| --- | --- |
+| 0:00–0:20 | Title + browser tab: **Decodify: Coders Assemble** identity. |
+| 0:20–0:40 | Level Select; press `U` to show the judge shortcut unlocks all. |
+| 0:40–1:30 | `nexus-01`: movement, Data Block, spring, Patch Node prompt → bridge repair. |
+| 1:30–2:10 | Collect 3 keys, show `KEYS 3/3`, locked relay feedback, complete to Result. |
+| 2:10–3:00 | `nexus-02`: network theme, both Patch Nodes/bridges, Doom Core terminal. |
+| 3:00–3:20 | Ending: Master Commit → `git revert --multiverse` → CODERS… ASSEMBLE! |
+| 3:20–3:45 | Code/offline proof: Patch Node files + NEURAL authored fallback. |
+| 3:45–4:00 | `npm run check` PASS output, repo URL, credits/IP note. |
+
 ## Starter fixes applied (from the pre-build technical audit)
 
 LevelSelect restart state + responsive wrapping grid (4+ levels/worlds);
@@ -135,6 +152,10 @@ npm run test:e2e    # Playwright: boot/movement, level 1-1, two-level campaign
 npm run validate    # validate every level JSON (incl. known entity types)
 node scripts/generate-audio.mjs   # regenerate synthesized audio in public/audio/
 ```
+
+The 2–5 minute demo video is the only manual submission item still pending.
+The timestamped plan and full R1–R7 compliance report are in
+[`docs/SUBMISSION.md`](docs/SUBMISSION.md).
 
 ## How the game is structured
 
