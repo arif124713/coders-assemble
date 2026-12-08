@@ -234,6 +234,5 @@
     { "fromX": 46, "label": "ROOT-0 CORE" }
   ],
   "hint": "A/D move · Space jump · E patch · Q shift · Cross the broken network",
-  "sequence": ["seq-a", "seq-b", "seq-c"],
-  "finale": true
+  "sequence": ["seq-a", "seq-b", "seq-c"]
 }

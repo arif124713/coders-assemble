@@ -228,13 +228,15 @@ test('nexus-02 Safe Commit checkpoint respawns and keeps repaired bridges', asyn
 
 test('completing 1-1 unlocks 1-2 and Enter starts the next level', async ({ page }) => {
   const errors = collectErrors(page);
-  // nexus-01/nexus-02 are the first two cards; U unlocks all (also
+  // nexus-01/02/03 are the first three cards; U unlocks all (also
   // regression-tests the LevelSelect restart reset), then move to starter 1-1.
   await bootToTitle(page);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(400);
   await page.keyboard.press('u');
   await page.waitForTimeout(600);
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(200);
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(200);
   await page.keyboard.press('ArrowRight');

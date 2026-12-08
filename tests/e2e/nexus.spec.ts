@@ -120,37 +120,79 @@ test('campaign: nexus-01 keys, nexus-02 patch bridge, ending, result', async ({ 
   await page.waitForTimeout(600);
   expect(await levelId(page)).toBe('nexus-02');
 
-  // Both Patch Nodes must repair their linked bridge.
-  for (let i = 0; i < 2; i++) {
-    const patched = await page.evaluate((index) => {
+  // Both campaign Patch Nodes (by link id — sequence nodes also live here)
+  // must repair their linked bridge.
+  for (const link of ['relay-bridge', 'core-bridge']) {
+    await page.evaluate((linkId) => {
       const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
       const scene = game.scene.getScene('Game');
-      const node = scene.groups.patchNodes.getChildren()[index];
+      const node = scene.groups.patchNodes.getChildren().find((n: any) => n.linkId === linkId);
       scene.player.body.reset(node.x, node.y - 22);
-      return { link: node.linkId };
-    }, i);
+    }, link);
     await page.waitForTimeout(350);
     await page.keyboard.press('e');
     await page.waitForTimeout(450);
 
-    const state = await page.evaluate((link) => {
+    const state = await page.evaluate((linkId) => {
       const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
       const scene = game.scene.getScene('Game');
       const bridges = scene.groups.bridges
         .getChildren()
-        .filter((bridge: any) => bridge.linkId === link);
+        .filter((bridge: any) => bridge.linkId === linkId);
       return {
         repaired: scene.groups.patchNodes
           .getChildren()
-          .some((node: any) => node.linkId === link && node.repaired),
+          .some((node: any) => node.linkId === linkId && node.repaired),
         bridgeEnabled: bridges.length > 0 && bridges.every((bridge: any) => bridge.body.enable),
       };
-    }, patched.link);
+    }, link);
     expect(state.repaired).toBe(true);
     expect(state.bridgeEnabled).toBe(true);
   }
 
-  // Finale: the core terminal plays the ending sequence.
+  // Level 2 is no longer the finale: the core hands off to nexus-03.
+  await teleportToGoal(page);
+  await page.waitForFunction(
+    () => (window as { __DECODIFY__?: any }).__DECODIFY__.scene.isActive('Result'),
+    null,
+    { timeout: 8000 },
+  );
+  const unlock3 = await page.evaluate(() => {
+    const save = JSON.parse(localStorage.getItem('decodify.save.v1') ?? 'null');
+    return save?.unlocked ?? [];
+  });
+  expect(unlock3).toContain('nexus-03');
+
+  // Next -> nexus-03 boss finale: shift (phase 2), patch arena nodes
+  // (phase 3), collect the keys, then the Core plays the Ending.
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(
+    () => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      const scene = game.scene.getScene('Game');
+      return game.scene.isActive('Game') && scene?.levelDef?.id === 'nexus-03';
+    },
+    null,
+    { timeout: 8000 },
+  );
+  await page.waitForTimeout(600);
+  await page.keyboard.press('q'); // CODE SHIFT -> boss phase 2
+  await page.waitForTimeout(400);
+  for (const link of ['boss-a', 'boss-b']) {
+    await page.evaluate((linkId) => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      const scene = game.scene.getScene('Game');
+      const node = scene.groups.patchNodes.getChildren().find((n: any) => n.linkId === linkId);
+      scene.player.body.reset(node.x, node.y - 22);
+    }, link);
+    await page.waitForTimeout(350);
+    await page.keyboard.press('e');
+    await page.waitForTimeout(500);
+  }
+  for (let i = 0; i < 3; i++) {
+    await teleportToKey(page, 0);
+    await page.waitForTimeout(450);
+  }
   await teleportToGoal(page);
   await page.waitForFunction(
     () => (window as { __DECODIFY__?: any }).__DECODIFY__.scene.isActive('Ending'),
