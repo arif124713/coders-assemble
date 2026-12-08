@@ -3,6 +3,11 @@
 Baseline commit: `0fbfd50768541d9690bee58e4c790ee95fe95449` (`main`, clean tree).
 Audit date: 2026-12-08 (local). No code was changed for this audit.
 
+> Historical baseline document: Marvel-name mentions below describe the
+> pre-rename text found at audit time. The rename to ROOT-0/Orin/Access Lab
+> shipped in Debug Protocol Phase 1; current product docs are `README.md`
+> and `docs/SUBMISSION.md`.
+
 ## Baseline results (actually run)
 
 | Command | Result |

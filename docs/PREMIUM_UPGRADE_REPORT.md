@@ -1,5 +1,12 @@
 # Premium Upgrade Report — Decodify: Coders Assemble
 
+> **Status note (final documentation audit):** this report is a historical
+> milestone record. Test counts and names inside it describe the passes at
+> the time they ran. Current verified numbers (63 unit / 16 E2E / 5 levels)
+> and the current three-level ROOT-0 campaign are authoritative in
+> `README.md` and `docs/SUBMISSION.md`. Historical Marvel-name mentions
+> below record the pre-rename LOW-baseline text, since removed from the game.
+
 - **Starting commit:** `7932c064954ba649492c9b2b87f0c5e53cc85e5d`
 - **Final commit:** this change (see `git log` on `main`)
 - **Branch:** `main` · **Engine:** Phaser 3.90 + TypeScript + Vite (unchanged)
