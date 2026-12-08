@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
+import { reducedMotionEnabled } from '@/core/sfx';
 import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
@@ -117,7 +118,19 @@ export class HudScene extends Phaser.Scene {
     this.refreshStats();
 
     this.unsubscribers.push(
-      bus.on('objective:key-collected', () => this.refreshStats()),
+      bus.on('objective:key-collected', () => {
+        this.refreshStats();
+        // Key-counter pulse + completion emphasis (visual only).
+        if (!reducedMotionEnabled()) {
+          this.tweens.add({
+            targets: this.keysText,
+            scale: 1.3,
+            duration: 110,
+            yoyo: true,
+            ease: 'Quad.easeOut',
+          });
+        }
+      }),
       bus.on('coins:changed', () => this.refreshStats()),
       bus.on('score:changed', () => this.refreshStats()),
       bus.on('lives:changed', () => this.refreshStats()),

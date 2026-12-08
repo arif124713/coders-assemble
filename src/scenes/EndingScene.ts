@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { createBackground } from '@/core/background';
-import { playSfx } from '@/core/sfx';
+import { playSfx, reducedMotionEnabled } from '@/core/sfx';
 import { resolveTheme } from '@/config/theme';
 import { TEX } from '@/core/textures';
 import type { RunResult } from '@/types';
@@ -152,8 +152,10 @@ export class EndingScene extends Phaser.Scene {
       } else if (index === 2) {
         this.tweens.add({ targets: holo, alpha: 0, duration: 350 });
         this.cameras.main.zoomTo(1, 800);
-        this.cameras.main.flash(180, 126, 242, 208);
-        this.cameras.main.shake(140, 0.004);
+        if (!reducedMotionEnabled()) {
+          this.cameras.main.flash(180, 126, 242, 208);
+          this.cameras.main.shake(140, 0.004);
+        }
       } else {
         holo.setAlpha(0);
       }

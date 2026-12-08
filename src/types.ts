@@ -91,6 +91,7 @@ export interface GameEvents {
   'section:changed': { section: string };
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };
+  'corruption:surge': { levelId: string };
   'tuning:changed': { key: string; value: number };
 }
 

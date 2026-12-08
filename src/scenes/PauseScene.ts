@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { Button } from '@/ui/Button';
 import { addCornerBrackets } from '@/ui/panel';
+import { reducedMotionEnabled, setReducedMotion } from '@/core/sfx';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 
@@ -25,9 +26,9 @@ export class PauseScene extends Phaser.Scene {
 
     // Corner-bracket panel framing the menu buttons.
     this.add
-      .rectangle(GAME.WIDTH / 2, 292, 372, 226, 0x0b1220, 0.55)
+      .rectangle(GAME.WIDTH / 2, 320, 372, 280, 0x0b1220, 0.55)
       .setDepth(DEPTH.overlay - 1);
-    addCornerBrackets(this, GAME.WIDTH / 2 - 186, 179, 372, 226, 0x22d3ee, DEPTH.overlay - 1);
+    addCornerBrackets(this, GAME.WIDTH / 2 - 186, 180, 372, 280, 0x22d3ee, DEPTH.overlay - 1);
 
     this.add
       .text(GAME.WIDTH / 2, 132, 'PAUSED', {
@@ -41,15 +42,38 @@ export class PauseScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
+    // Buttons must render above the translucent panel (depth fix).
     new Button(this, GAME.WIDTH / 2, 232, 'Resume', {
       primary: true,
       onClick: () => this.resume(),
-    });
-    new Button(this, GAME.WIDTH / 2, 292, 'Restart level', { onClick: () => this.restart() });
-    new Button(this, GAME.WIDTH / 2, 352, 'Quit to level select', { onClick: () => this.quit() });
+    }).setDepth(DEPTH.overlay + 1);
+    new Button(this, GAME.WIDTH / 2, 292, 'Restart level', { onClick: () => this.restart() }).setDepth(
+      DEPTH.overlay + 1,
+    );
+    new Button(this, GAME.WIDTH / 2, 352, 'Quit to level select', { onClick: () => this.quit() }).setDepth(
+      DEPTH.overlay + 1,
+    );
+
+    const motionStatus = this.add
+      .text(GAME.WIDTH / 2, 442, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        color: '#9fe8ff',
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
+    const showMotion = () =>
+      motionStatus.setText(reducedMotionEnabled() ? 'Reduced motion: ON' : 'Reduced motion: OFF');
+    showMotion();
+    new Button(this, GAME.WIDTH / 2, 412, 'Reduced motion', {
+      onClick: () => {
+        setReducedMotion(!reducedMotionEnabled());
+        showMotion();
+      },
+    }).setDepth(DEPTH.overlay + 1);
 
     this.add
-      .text(GAME.WIDTH / 2, 424, 'ESC / P  resume      R  restart      Q  quit', {
+      .text(GAME.WIDTH / 2, 490, 'ESC / P  resume      R  restart      Q  quit      M  mute', {
         fontFamily: GAME.MONO,
         fontSize: '13px',
         color: '#c9d6e8',

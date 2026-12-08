@@ -132,7 +132,7 @@ Run on 2026-12-08 from `_starter_audit`:
 | `npm run test` | **PASS** — 34/34 unit tests across 5 files |
 | `npm run build` | **PASS** — production bundle written to `dist/` |
 | `npm run check` | **PASS** — identity, secret scan, validate, typecheck, tests and build all passed |
-| `npm run test:e2e` | **PASS** — 6/6 Playwright tests (boot, movement, pause/resume/restart, Safe Commit checkpoint respawn, starter unlock, campaign) |
+| `npm run test:e2e` | **PASS** — 9/9 Playwright tests (boot, movement, pause/resume/restart, Safe Commit checkpoint respawn, starter unlock, campaign, corruption-surge state, missing-audio boot, small-viewport fit) |
 | Live browser vs `npm run dev` (manual script, port 4318) | **PASS** — 19/19 checks: START-button click path, `U`, Mira intro text, keyboard move/jump, live `source:'llm'` NEURAL for all 3 events incl. the speech bubble, both Patch Nodes, checkpoint activation, Ending, 9 WAV files loaded, 0 PNG requests, no page errors |
 | Live offline fallback (same browser, `/api/neural` aborted) | **PASS** — NEURAL kept its authored first line and the player kept moving with zero page errors |
 | Cinematic live run vs dev server on `:8000` (headed Chromium) | **PASS** — 14/14 checks after fixing one bug it caught: Ending `zoomTo` argument order (zoom became 1000×/black screen) corrected to this Phaser version's `zoomTo(zoom, duration)` signature and re-verified (hologram alpha 0.9, zoom 1.12 → 1). Intro hologram, NEURAL typewriter panel, patch sweep, checkpoint, pause brackets and all 14 WAVs verified; screenshots in `test-results/cine-*.png` (local only) |
@@ -285,3 +285,25 @@ Plan: `docs/CINEMATIC_UPGRADE_PLAN.md`. Asset prompts + status:
 - Compile Pulse secondary mechanic (optional in the addendum; Patch Node
   sweep is this upgrade's focus), produced (non-synth) music/SFX variants,
   and a physical-device touch pass. No gameplay systems were removed.
+
+## 13. Premium upgrade report
+
+Full report: `docs/PREMIUM_UPGRADE_REPORT.md` (plan:
+`docs/PREMIUM_UPGRADE_PLAN.md`, art direction: `docs/ART_DIRECTION.md`,
+prompts/status: `docs/asset-prompts/premium-upgrade/`).
+
+- **A. Tested:** hero contrast pass, antagonist armor detail, NEURAL
+  tone/shutdown cleanup, L1 beacon / L2 stream dressing, Corruption
+  Surge mid-game beat (new E2E), pooled burst emitter, reduced-motion
+  Pause setting, music-switch fade. `check` PASS, E2E **9/9**, headed
+  live run 8/8 at `:8000` (incl. reduced-motion toggle persisted
+  on→off and live NEURAL typed in the panel). A Pause-button depth bug
+  spotted in screenshots was fixed and re-verified.
+- **B. Implemented, not fully tested:** land/victory poses; full
+  keyboard-only campaign playthrough (**NOT VERIFIED** — a real-input
+  segment only; tests still teleport for objectives); physical touch.
+- **C. Awaiting external generation:** premium hero/portrait/background/
+  key/portal/corruption/key-art/music files per the prompt set; Canvas
+  and synth analogues above are the integrated assets.
+- **D. Not implemented:** Compile Pulse; produced-audio variants; any
+  geometry/objective changes (none made, by design).

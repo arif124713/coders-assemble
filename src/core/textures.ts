@@ -648,8 +648,8 @@ function drawWalker(ctx: Ctx): void {
 
 function drawHero(ctx: Ctx): void {
   const ink = '#0d1526';
-  const body = '#22314f'; // dark futuristic jacket
-  const bodyDark = '#141d33';
+  const body = '#2e4a73'; // jacket — lightened premium pass so it reads on navy
+  const bodyDark = '#1b2b47';
   const scarf = '#22d3ee'; // cyan tech trim / chest light
   const shoe = '#111827';
   const skin = '#f2c29b';
@@ -743,12 +743,14 @@ function drawHero(ctx: Ctx): void {
     rounded(ctx, ox + 10, 6 + bob, 14, 6, 3);
     ctx.fill();
     ctx.fillRect(ox + 10, 10 + bob, 4, 4); // side sweep
+    ctx.fillStyle = '#14b8a6';
+    ctx.fillRect(ox + 18, 7 + bob, 3, 4); // signature teal hair streak
 
     // eyes
     ctx.fillStyle = '#ffffff';
-    circle(ctx, ox + 13, 12.5 + bob, 2.9);
+    circle(ctx, ox + 13, 12.5 + bob, 2.3);
     ctx.fill();
-    circle(ctx, ox + 20, 12.5 + bob, 2.9);
+    circle(ctx, ox + 20, 12.5 + bob, 2.3);
     ctx.fill();
 
     if (hurt) {
@@ -811,6 +813,10 @@ function drawHero(ctx: Ctx): void {
       ctx.fillRect(ox + 24, 20 + bob, 3, 3); // wrist-comp screen
     }
 
+    // cyan rim-light along the jacket's top edge (premium readability pass)
+    ctx.fillStyle = 'rgba(103,232,249,0.85)';
+    ctx.fillRect(ox + 10, 8 + bob, 12, 1);
+
     // outline
     ctx.strokeStyle = 'rgba(36, 26, 18, 0.55)';
     ctx.lineWidth = 1;
@@ -872,11 +878,29 @@ function drawAntagonist(ctx: Ctx): void {
   ctx.moveTo(cx - 34, 192); ctx.lineTo(cx - 28, 112); ctx.lineTo(cx - 10, 96);
   ctx.lineTo(cx + 10, 96); ctx.lineTo(cx + 28, 112); ctx.lineTo(cx + 34, 192);
   ctx.closePath(); ctx.fill();
+  // pauldrons + segmented chest plates (premium character detail pass)
+  ctx.fillStyle = '#3b4c66';
+  ctx.beginPath(); ctx.arc(cx - 36, 104, 15, Math.PI * 0.9, Math.PI * 2.1); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx + 36, 104, 15, Math.PI * 0.9, Math.PI * 2.1); ctx.fill();
+  ctx.strokeStyle = 'rgba(10,16,28,0.8)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx - 26, 122); ctx.lineTo(cx + 26, 122); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx - 30, 152); ctx.lineTo(cx + 30, 152); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx - 32, 176); ctx.lineTo(cx + 32, 176); ctx.stroke();
   // helmet: smooth oval dome distinct from any franchise design
   ctx.fillStyle = '#232f42';
   ctx.beginPath(); ctx.ellipse(cx, 52, 30, 42, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#31415a';
   ctx.beginPath(); ctx.ellipse(cx - 4, 44, 20, 30, 0, 0, Math.PI * 2); ctx.fill();
+  // helmet center ridge + jaw guard
+  ctx.fillStyle = '#46587a';
+  ctx.fillRect(cx - 3, 12, 6, 34);
+  ctx.fillStyle = '#1b2432';
+  ctx.beginPath();
+  ctx.moveTo(cx - 18, 72); ctx.lineTo(cx + 18, 72); ctx.lineTo(cx + 10, 90); ctx.lineTo(cx - 10, 90);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(167,139,250,0.5)';
+  ctx.fillRect(cx - 18, 70, 36, 2);
   // glowing vertical-split eye slit (violet)
   ctx.fillStyle = '#a78bfa';
   ctx.fillRect(cx - 2, 44, 4, 22);

@@ -3,7 +3,7 @@ import { DEPTH, GAME, SCENES } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
-import { playSfx, startMusic, toggleMute } from '@/core/sfx';
+import { playSfx, reducedMotionEnabled, startMusic, toggleMute } from '@/core/sfx';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { getNeuralLine } from '@/ai/neural';
@@ -64,6 +64,10 @@ export class GameScene extends Phaser.Scene {
   private tuning?: TuningPanel;
   /** Active Safe Commit respawn point, when this level has a checkpoint. */
   private respawnPoint?: { x: number; y: number };
+  /** Pooled burst emitter (premium pass: one emitter, reused by burst()). */
+  private burstEmitter?: Phaser.GameObjects.Particles.ParticleEmitter;
+  /** Corrupted Reality Surge mid-game beat (nexus-01, at 3/3 keys). */
+  surgePlayed = false;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -85,6 +89,7 @@ export class GameScene extends Phaser.Scene {
     this.lastSection = '';
     this.nearPatchNode = undefined;
     this.respawnPoint = undefined;
+    this.surgePlayed = false;
     this.platformPrev.clear();
     gameState.startLevel(def.id);
     input.clearTransient();
@@ -124,6 +129,18 @@ export class GameScene extends Phaser.Scene {
     this.setupCamera();
     this.setupCollisions();
     this.enhanceNeuralDialogue();
+
+    // One pooled emitter for every burst this attempt (no per-event alloc).
+    this.burstEmitter = this.add.particles(0, 0, TEX.particle, {
+      speed: { min: 60, max: 190 },
+      angle: { min: 200, max: 340 },
+      lifespan: 420,
+      gravityY: 520,
+      scale: { start: 0.9, end: 0 },
+      alpha: { start: 1, end: 0 },
+      emitting: false,
+    });
+    this.burstEmitter.setDepth(DEPTH.effects);
 
     // HUD is a parallel scene so it never scrolls or fades with the camera.
     this.scene.launch(SCENES.HUD, { levelId: def.id });
@@ -280,12 +297,53 @@ export class GameScene extends Phaser.Scene {
     const style = KEY_STYLE[key.keyId];
     const required = this.levelDef.keysRequired ?? 3;
     this.burst(key.x, key.y, style.burst, 14);
-    this.cameras.main.shake(60, 0.0025);
+    if (!reducedMotionEnabled()) this.cameras.main.shake(60, 0.0025);
     bus.emit('toast', {
       text: `${style.label} ACQUIRED — ${gameState.keys.length}/${required}`,
     });
     this.refreshGoalState(required);
     this.neuralOnKeyCollected();
+    // Mid-game beat: the final key destabilizes the relay field (once).
+    if (this.levelDef.id === 'nexus-01' && gameState.keys.length >= required) {
+      this.playCorruptionSurge();
+    }
+  }
+
+  /**
+   * Corrupted Reality Surge — a short, non-blocking set-piece inside the
+   * existing `nexus-01` geometry at the moment the 3rd key is secured.
+   * Visual/audio only: no damage, no colliders, no input changes, so it
+   * cannot softlock or interrupt a jump (the key pickup moment is safe).
+   */
+  private playCorruptionSurge(): void {
+    if (this.surgePlayed) return;
+    this.surgePlayed = true;
+    playSfx(this, 'villain', { volume: 0.32 });
+
+    if (!reducedMotionEnabled()) {
+      this.cameras.main.shake(170, 0.005);
+      this.cameras.main.flash(130, 232, 121, 249);
+    }
+
+    // Glitch bars sweep the screen (scroll-fixed, above the playfield).
+    const glitch = this.add.graphics().setScrollFactor(0).setDepth(DEPTH.overlay - 1);
+    const colors = [0xe879f9, 0xa3e635, 0x22d3ee];
+    for (let i = 0; i < 9; i++) {
+      const y = Math.random() * GAME.HEIGHT;
+      const w = 120 + Math.random() * 520;
+      const x = Math.random() * (GAME.WIDTH - w);
+      glitch.fillStyle(colors[i % colors.length], 0.28);
+      glitch.fillRect(x, y, w, 2 + Math.random() * 5);
+    }
+    this.tweens.add({ targets: glitch, alpha: 0, duration: 1050, ease: 'Quad.easeOut' });
+    this.time.delayedCall(1200, () => glitch.destroy());
+
+    bus.emit('toast', { text: 'CORRUPTION SURGE — RELAY SIGNAL SPIKING' });
+    const neural = this.groups.npcs
+      .getChildren()
+      .find((n) => (n as Npc).npcName === 'NEURAL') as Npc | undefined;
+    neural?.say('Corruption surge detected. The relay is close — keep moving, coder.');
+    bus.emit('corruption:surge', { levelId: this.levelDef.id });
   }
 
   /** Keep the Doom Engine screen in sync with the mandatory key count. */
@@ -412,7 +470,7 @@ export class GameScene extends Phaser.Scene {
     // Player is 32px tall; spawn its centre just above the console base.
     this.respawnPoint = { x: checkpoint.x, y: checkpoint.y - 40 };
     playSfx(this, 'terminal', { volume: 0.5, rate: 1.2 });
-    this.cameras.main.flash(90, 126, 242, 208);
+    if (!reducedMotionEnabled()) this.cameras.main.flash(90, 126, 242, 208);
     bus.emit('toast', { text: 'SAFE COMMIT — CHECKPOINT ACTIVE' });
   }
 
@@ -505,8 +563,10 @@ export class GameScene extends Phaser.Scene {
 
     playSfx(this, 'patch', { volume: 0.55 });
     playSfx(this, 'terminal', { volume: 0.3, rate: 1.35 });
-    this.cameras.main.flash(110, 34, 211, 238);
-    this.cameras.main.shake(70, 0.0025);
+    if (!reducedMotionEnabled()) {
+      this.cameras.main.flash(110, 34, 211, 238);
+      this.cameras.main.shake(70, 0.0025);
+    }
     bus.emit('toast', {
       text: opened > 0 ? 'PATCH COMPLETE - DATA BRIDGE ONLINE' : 'PATCH COMPLETE',
     });
@@ -575,7 +635,7 @@ export class GameScene extends Phaser.Scene {
     playSfx(this, 'terminal', { volume: 0.65 });
     this.player.victory();
     this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
-    this.cameras.main.flash(180, 255, 255, 255);
+    if (!reducedMotionEnabled()) this.cameras.main.flash(180, 255, 255, 255);
 
     this.time.delayedCall(550, () => this.finishRun('complete'));
   }
@@ -658,7 +718,15 @@ export class GameScene extends Phaser.Scene {
   /* ------------------------------------------------------------ effects */
 
   private burst(x: number, y: number, tint: number, quantity: number): void {
-    const emitter = this.add.particles(x, y, TEX.particle, {
+    const emitter = this.burstEmitter;
+    if (emitter?.active) {
+      emitter.setPosition(x, y);
+      emitter.setParticleTint(tint);
+      emitter.explode(quantity);
+      return;
+    }
+    // Fallback (pool not ready): one-off emitter, as before.
+    const once = this.add.particles(x, y, TEX.particle, {
       speed: { min: 60, max: 190 },
       angle: { min: 200, max: 340 },
       lifespan: 420,
@@ -668,8 +736,8 @@ export class GameScene extends Phaser.Scene {
       tint,
       emitting: false,
     });
-    emitter.setDepth(DEPTH.effects);
-    emitter.explode(quantity);
-    this.time.delayedCall(700, () => emitter.destroy());
+    once.setDepth(DEPTH.effects);
+    once.explode(quantity);
+    this.time.delayedCall(700, () => once.destroy());
   }
 }

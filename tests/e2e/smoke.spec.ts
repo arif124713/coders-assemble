@@ -288,3 +288,82 @@ test('completing 1-1 unlocks 1-2 and Enter starts the next level', async ({ page
   expect(await activeScenes(page)).toContain('Hud');
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('corruption surge fires once at 3/3 keys and gameplay continues', async ({ page }) => {
+  const errors = collectErrors(page);
+  await bootToTitle(page);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Enter'); // nexus-01 via intro
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Enter'); // skip intro
+  await page.waitForFunction(
+    () => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      return game.scene.isActive('Game') && game.scene.getScene('Game')?.levelDef?.id === 'nexus-01';
+    },
+    null,
+    { timeout: 10000 },
+  );
+
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(() => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      const scene = game.scene.getScene('Game');
+      const key = scene.groups.keys.getChildren()[0];
+      scene.player.body.reset(key.x, key.y);
+    });
+    await page.waitForTimeout(500);
+  }
+
+  const state = await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    const scene = game.scene.getScene('Game');
+    return {
+      surgePlayed: scene.surgePlayed as boolean,
+      keys: game.scene.getScene('Hud').keysText.text as string,
+      dead: scene.player.dead as boolean,
+    };
+  });
+  expect(state.surgePlayed).toBe(true);
+  expect(state.keys).toContain('3/3');
+  expect(state.dead).toBe(false);
+  expect(await activeScenes(page)).toContain('Game');
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('game boots and plays with all audio requests blocked (missing assets)', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route('**/*.wav', (r) => r.abort());
+  await bootToTitle(page);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(
+    () => (window as { __DECODIFY__?: any }).__DECODIFY__?.scene.isActive('Game'),
+    null,
+    { timeout: 10000 },
+  );
+  await page.keyboard.down('d');
+  await page.waitForTimeout(400);
+  await page.keyboard.up('d');
+  expect(await activeScenes(page)).toContain('Game');
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('small viewport keeps the canvas fitted and the game playable', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 450 });
+  const errors = collectErrors(page);
+  await bootToTitle(page);
+  const box = await page.locator('canvas').boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.width).toBeLessThanOrEqual(800);
+  expect(box!.height).toBeLessThanOrEqual(450);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(500);
+  expect(await activeScenes(page)).toContain('LevelSelect');
+  expect(errors, errors.join('\n')).toEqual([]);
+});

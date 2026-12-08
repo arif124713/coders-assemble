@@ -40,6 +40,7 @@ use `npm.cmd` (or Command Prompt / Git Bash). Open the printed URL, click
 | Jump | `Space`, `W`, `Z`, or Up |
 | Interact / Patch Node | `E` or `F` (touch `E` button) |
 | Pause | `Esc` or `P` |
+| Reduced motion (Pause menu toggle, persisted) | button in Pause |
 | Restart level | `R` |
 | Mute / unmute (persisted) | `M` |
 | Tuning panel (freezes the world while open) | `~` (backtick) |
@@ -102,6 +103,13 @@ pause target in the HUD).
   corner-bracket UI panels. Plan, asset prompts and honest asset status:
   `docs/CINEMATIC_UPGRADE_PLAN.md` and
   `docs/asset-prompts/cinematic-upgrade/`.
+- **Premium pass** — hero/antagonist detail upgrades, L1 relay beacons /
+  L2 packet-stream dressing, a non-blocking **Corruption Surge** beat when
+  the 3rd key lands, pooled particles, music-switch fades, and a persisted
+  **Reduced motion** toggle in the Pause menu. Art direction, plan and
+  report: `docs/ART_DIRECTION.md`, `docs/PREMIUM_UPGRADE_PLAN.md`,
+  `docs/PREMIUM_UPGRADE_REPORT.md`; external-asset prompts in
+  `docs/asset-prompts/premium-upgrade/`.
 - **Starter levels 1-1 / 1-2 remain as bonus stages** after the campaign
   (unlock chain: nexus-01 → nexus-02 → 1-1 → 1-2; press `U` on Level Select
   to unlock everything immediately).

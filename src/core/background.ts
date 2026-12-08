@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { reducedMotionEnabled } from '@/core/sfx';
 import { seededRandom } from '@/utils/math';
 import type { Theme } from '@/types';
 
@@ -59,6 +60,7 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
  */
 function createNexusBackground(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
   const rand = seededRandom(31);
+  const calm = reducedMotionEnabled(); // reduced-motion: static dressing, no pulses
 
   // Star/data motes.
   const starWidth = widthPx * 0.12 + GAME.WIDTH;
@@ -118,6 +120,46 @@ function createNexusBackground(scene: Phaser.Scene, theme: Theme, widthPx: numbe
     }
   }
 
+  // Theme-branched dressing: L1 gets pulsing relay beacons, L2 rising
+  // packet streams (accent magenta = network theme). Geometry untouched.
+  const isNetwork = theme.accent === 0xe879f9;
+  if (isNetwork) {
+    for (let i = 0; i < 12; i++) {
+      const stream = scene.add
+        .rectangle(rand() * towerWidth, 80 + rand() * (GAME.HEIGHT - 180), 3, 34 + rand() * 54,
+          rand() < 0.4 ? 0xe879f9 : theme.accent, 0.5)
+        .setScrollFactor(0.3)
+        .setDepth(DEPTH.clouds);
+      if (!calm) scene.tweens.add({
+        targets: stream,
+        y: stream.y - 46,
+        alpha: 0.2,
+        duration: 1500 + rand() * 1400,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
+  } else {
+    const beacons = scene.add.graphics().setScrollFactor(0.35).setDepth(DEPTH.hills + 2);
+    for (let bx = 120; bx < towerWidth; bx += 320) {
+      beacons.fillStyle(theme.accent, 0.9);
+      beacons.fillCircle(bx, 118, 4);
+      beacons.fillStyle(theme.accent, 0.25);
+      beacons.fillCircle(bx, 118, 10);
+      beacons.lineStyle(2, 0x16263f, 0.9);
+      beacons.lineBetween(bx, 122, bx, 168);
+    }
+    if (!calm) scene.tweens.add({
+      targets: beacons,
+      alpha: 0.35,
+      duration: 1200,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+  }
+
   // Toxic-green / magenta glitch bars.
   const glitchWidth = widthPx * 0.55 + GAME.WIDTH;
   const glitch = scene.add.graphics().setScrollFactor(0.55).setDepth(DEPTH.clouds + 1);
@@ -144,7 +186,7 @@ function createNexusBackground(scene: Phaser.Scene, theme: Theme, widthPx: numbe
   arc.beginPath();
   arc.arc(0, 0, 98, Math.PI * 1.2, Math.PI * 1.5);
   arc.strokePath();
-  scene.tweens.add({
+  if (!calm) scene.tweens.add({
     targets: arc,
     rotation: Math.PI * 2,
     duration: 16000,
@@ -160,7 +202,7 @@ function createNexusBackground(scene: Phaser.Scene, theme: Theme, widthPx: numbe
       .rectangle(rand() * glitchWidth, 60 + rand() * (GAME.HEIGHT - 160), size, size * 0.6, color, 0.35 + rand() * 0.3)
       .setScrollFactor(0.3 + rand() * 0.25)
       .setDepth(DEPTH.clouds);
-    scene.tweens.add({
+    if (!calm) scene.tweens.add({
       targets: frag,
       y: frag.y + (8 + rand() * 16),
       alpha: 0.15,

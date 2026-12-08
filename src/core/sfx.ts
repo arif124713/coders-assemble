@@ -9,6 +9,7 @@ import type Phaser from 'phaser';
  */
 
 const MUTE_KEY = 'decodify.muted.v1';
+const MOTION_KEY = 'decodify.reduced-motion.v1';
 let muted: boolean | null = null;
 let musicInstance: Phaser.Sound.BaseSound | null = null;
 let musicKey: string | null = null;
@@ -34,6 +35,23 @@ export function initMute(scene: Phaser.Scene): void {
 
 export function isMuted(): boolean {
   return loadMuted();
+}
+
+/** Reduced-motion setting (persisted; default off = full effects). */
+export function reducedMotionEnabled(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(MOTION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setReducedMotion(enabled: boolean): void {
+  try {
+    localStorage.setItem(MOTION_KEY, enabled ? '1' : '0');
+  } catch {
+    // Storage unavailable — setting simply does not persist.
+  }
 }
 
 /** Toggle mute, persist, and return the new state. */
@@ -70,10 +88,24 @@ export function startMusic(scene: Phaser.Scene, key = 'music'): void {
     const wanted = scene.cache.audio.exists(key) ? key : 'music';
     if (musicInstance) {
       if (musicKey !== wanted) {
-        musicInstance.stop();
-        musicInstance.destroy();
+        // Fade the old loop out, then stop it — never two loops at once.
+        const old = musicInstance;
         musicInstance = null;
         musicKey = null;
+        try {
+          scene.tweens.add({
+            targets: old,
+            volume: 0,
+            duration: 350,
+            ease: 'Quad.easeOut',
+            onComplete: () => {
+              try { old.stop(); } catch { /* already gone */ }
+              try { old.destroy(); } catch { /* already gone */ }
+            },
+          });
+        } catch {
+          try { old.stop(); old.destroy(); } catch { /* silent */ }
+        }
       } else {
         if (!musicInstance.isPlaying) musicInstance.play();
         return;

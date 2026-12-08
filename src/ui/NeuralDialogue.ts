@@ -19,9 +19,13 @@ export class NeuralDialogue {
   private hideTimer?: Phaser.Time.TimerEvent;
   private token = 0;
 
-  constructor(private readonly scene: Phaser.Scene) {}
+  constructor(private readonly scene: Phaser.Scene) {
+    // Self-cleanup: timers/tweens of a dead panel must never fire into a
+    // restarted scene (scene shutdown destroys the display objects anyway).
+    this.scene.events.once('shutdown', () => this.destroy());
+  }
 
-  show(x: number, y: number, name: string, line: string): void {
+  show(x: number, y: number, name: string, line: string, tone: 'calm' | 'warm' = 'calm'): void {
     this.destroy(true);
     const token = ++this.token;
     const panelW = 252;
@@ -38,6 +42,8 @@ export class NeuralDialogue {
       const portrait = this.scene.add
         .image(-panelW / 2 + 30, 0, TEX.neuralAvatar)
         .setDisplaySize(48, 48);
+      // Expression state: warm tint for alerts/completions, calm cyan default.
+      portrait.setTint(tone === 'warm' ? 0xffd9a0 : 0xffffff);
       children.push(portrait);
       this.scene.tweens.add({
         targets: portrait,
@@ -53,7 +59,7 @@ export class NeuralDialogue {
       .text(-panelW / 2 + 62, -panelH / 2 + 10, name, {
         fontFamily: GAME.MONO,
         fontSize: '12px',
-        color: '#22d3ee',
+        color: tone === 'warm' ? '#ffd166' : '#22d3ee',
         fontStyle: 'bold',
       })
       .setOrigin(0, 0);

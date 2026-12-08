@@ -79,6 +79,22 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     this.lineIndex = 0;
   }
 
+  /**
+   * Force-show one line now (event beats: surge alerts, completions).
+   * Replaces any current panel safely; never waits on the network.
+   */
+  say(line: string, tone: 'calm' | 'warm' = 'warm'): void {
+    this.nextTalkAt = this.scene.time.now + 1200;
+    if (this.npcName === 'NEURAL') {
+      this.dialogue ??= new NeuralDialogue(this.scene);
+      this.dialogue.show(this.x, this.y - 58, this.npcName, line, tone);
+      this.bubble = this.dialogue.bodyText;
+      playSfx(this.scene, 'neural', { volume: 0.35 });
+    } else {
+      this.showBubble(line);
+    }
+  }
+
   /** Show the next line. Ignored if the player is still reading. */
   talk(time: number): void {
     if (time < this.nextTalkAt) return;
